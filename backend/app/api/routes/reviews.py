@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
@@ -10,10 +11,12 @@ from app.models.review import Review
 from app.models.user import User
 from app.schemas.review import (
     ReviewCreate,
+    ReviewReplyCreate,
     ReviewResponse,
     ReviewUpdate,
     ReviewWithProviderResponse,
 )
+from app.services.provider_service import resolve_provider
 from app.services.rating_service import recalculate_provider_ratings
 
 router = APIRouter(tags=["Reviews"])
@@ -27,6 +30,9 @@ def _serialize_review(review: Review) -> ReviewResponse:
         citizen_name=review.citizen.full_name if review.citizen else "Citizen",
         rating=review.rating,
         comment=review.comment,
+        tags=review.tags,
+        provider_reply=review.provider_reply,
+        replied_at=review.replied_at,
         is_flagged=review.is_flagged,
         is_deleted=review.is_deleted,
         created_at=review.created_at,
@@ -34,13 +40,9 @@ def _serialize_review(review: Review) -> ReviewResponse:
     )
 
 
-@router.get("/providers/{provider_id}/reviews", response_model=List[ReviewResponse])
-def get_provider_reviews(provider_id: int, db: Session = Depends(get_db)):
-    provider = (
-        db.query(ServiceProvider)
-        .filter(ServiceProvider.id == provider_id, ServiceProvider.is_active.is_(True))
-        .first()
-    )
+@router.get("/providers/{provider_ref}/reviews", response_model=List[ReviewResponse])
+def get_provider_reviews(provider_ref: str, db: Session = Depends(get_db)):
+    provider = resolve_provider(db, provider_ref)
     if not provider:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -50,7 +52,7 @@ def get_provider_reviews(provider_id: int, db: Session = Depends(get_db)):
     reviews = (
         db.query(Review)
         .options(joinedload(Review.citizen))
-        .filter(Review.provider_id == provider_id, Review.is_deleted.is_(False))
+        .filter(Review.provider_id == provider.id, Review.is_deleted.is_(False))
         .order_by(Review.created_at.desc())
         .all()
     )
@@ -58,21 +60,17 @@ def get_provider_reviews(provider_id: int, db: Session = Depends(get_db)):
 
 
 @router.post(
-    "/providers/{provider_id}/reviews",
+    "/providers/{provider_ref}/reviews",
     response_model=ReviewResponse,
     status_code=status.HTTP_201_CREATED,
 )
 def create_review(
-    provider_id: int,
+    provider_ref: str,
     payload: ReviewCreate,
     current_user: User = Depends(require_roles(UserRole.CITIZEN)),
     db: Session = Depends(get_db),
 ):
-    provider = (
-        db.query(ServiceProvider)
-        .filter(ServiceProvider.id == provider_id, ServiceProvider.is_active.is_(True))
-        .first()
-    )
+    provider = resolve_provider(db, provider_ref)
     if not provider:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -88,7 +86,7 @@ def create_review(
     existing = (
         db.query(Review)
         .filter(
-            Review.provider_id == provider_id,
+            Review.provider_id == provider.id,
             Review.citizen_id == current_user.id,
             Review.is_deleted.is_(False),
         )
@@ -101,14 +99,15 @@ def create_review(
         )
 
     review = Review(
-        provider_id=provider_id,
+        provider_id=provider.id,
         citizen_id=current_user.id,
         rating=payload.rating,
         comment=payload.comment.strip(),
+        tags=payload.tags.strip() if payload.tags else None,
     )
     db.add(review)
     db.flush()
-    recalculate_provider_ratings(db, provider_id)
+    recalculate_provider_ratings(db, provider.id)
     db.commit()
     db.refresh(review)
 
@@ -185,6 +184,8 @@ def update_review(
         review.rating = payload.rating
     if payload.comment is not None:
         review.comment = payload.comment.strip()
+    if payload.tags is not None:
+        review.tags = payload.tags.strip() or None
 
     db.flush()
     recalculate_provider_ratings(db, review.provider_id)
@@ -221,3 +222,53 @@ def delete_review(
     recalculate_provider_ratings(db, review.provider_id)
     db.commit()
     return None
+
+
+@router.patch("/reviews/{review_id}/reply", response_model=ReviewResponse)
+def reply_to_review(
+    review_id: int,
+    payload: ReviewReplyCreate,
+    current_user: User = Depends(require_roles(UserRole.PROVIDER)),
+    db: Session = Depends(get_db),
+):
+    review = (
+        db.query(Review)
+        .options(joinedload(Review.citizen), joinedload(Review.provider))
+        .filter(Review.id == review_id, Review.is_deleted.is_(False))
+        .first()
+    )
+    if not review:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found.")
+
+    if not review.provider or review.provider.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only reply to reviews on your own provider profile.",
+        )
+
+    review.provider_reply = payload.provider_reply.strip()
+    review.replied_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(review)
+    return _serialize_review(review)
+
+
+@router.post("/reviews/{review_id}/flag", response_model=ReviewResponse)
+def flag_review(
+    review_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    review = (
+        db.query(Review)
+        .options(joinedload(Review.citizen))
+        .filter(Review.id == review_id, Review.is_deleted.is_(False))
+        .first()
+    )
+    if not review:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found.")
+
+    review.is_flagged = True
+    db.commit()
+    db.refresh(review)
+    return _serialize_review(review)

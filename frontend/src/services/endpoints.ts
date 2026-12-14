@@ -1,9 +1,13 @@
 import { api } from "./api";
 import type {
   AdminStats,
+  AuditLogItem,
   AuthResponse,
   AvailabilityStatus,
   Category,
+  IndiaCity,
+  IndiaState,
+  MPDistrict,
   Provider,
   ProviderDashboardData,
   ProviderListResponse,
@@ -19,6 +23,7 @@ export interface ProviderSearchParams {
   category_id?: number;
   city?: string;
   district?: string;
+  state?: string;
   min_rating?: number;
   verified_only?: boolean;
   availability?: AvailabilityStatus;
@@ -52,6 +57,23 @@ export const authApi = {
   },
 };
 
+export const metaApi = {
+  districts: async (): Promise<MPDistrict[]> => {
+    const res = await api.get<MPDistrict[]>("/meta/districts");
+    return res.data;
+  },
+  states: async (): Promise<IndiaState[]> => {
+    const res = await api.get<IndiaState[]>("/meta/states");
+    return res.data;
+  },
+  cities: async (state?: string): Promise<IndiaCity[]> => {
+    const res = await api.get<IndiaCity[]>("/meta/cities", {
+      params: state ? { state } : undefined,
+    });
+    return res.data;
+  },
+};
+
 export const categoriesApi = {
   list: async (): Promise<Category[]> => {
     const res = await api.get<Category[]>("/categories");
@@ -71,8 +93,31 @@ export const providersApi = {
     const res = await api.get<ProviderListResponse>("/providers", { params: cleanParams });
     return res.data;
   },
-  getById: async (id: number): Promise<Provider> => {
-    const res = await api.get<Provider>(`/providers/${id}`);
+  bounds: async (params: {
+    min_lat: number;
+    max_lat: number;
+    min_lon: number;
+    max_lon: number;
+    category_id?: number;
+    verified_only?: boolean;
+  }): Promise<Provider[]> => {
+    const res = await api.get<Provider[]>("/providers/bounds", { params });
+    return res.data;
+  },
+  mapHierarchy: async (params: {
+    state?: string;
+    city?: string;
+    category_id?: number;
+    verified_only?: boolean;
+  }): Promise<Provider[]> => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== "" && v !== null)
+    );
+    const res = await api.get<Provider[]>("/providers/map-hierarchy", { params: cleanParams });
+    return res.data;
+  },
+  getById: async (idOrCode: number | string): Promise<Provider> => {
+    const res = await api.get<Provider>(`/providers/${idOrCode}`);
     return res.data;
   },
   create: async (data: Record<string, unknown>): Promise<Provider> => {
@@ -86,20 +131,34 @@ export const providersApi = {
 };
 
 export const reviewsApi = {
-  listForProvider: async (providerId: number): Promise<Review[]> => {
-    const res = await api.get<Review[]>(`/providers/${providerId}/reviews`);
+  listForProvider: async (providerRef: number | string): Promise<Review[]> => {
+    const res = await api.get<Review[]>(`/providers/${providerRef}/reviews`);
     return res.data;
   },
-  create: async (providerId: number, data: { rating: number; comment: string }): Promise<Review> => {
-    const res = await api.post<Review>(`/providers/${providerId}/reviews`, data);
+  create: async (
+    providerRef: number | string,
+    data: { rating: number; comment: string; tags?: string }
+  ): Promise<Review> => {
+    const res = await api.post<Review>(`/providers/${providerRef}/reviews`, data);
     return res.data;
   },
   myReviews: async (): Promise<ReviewWithProvider[]> => {
     const res = await api.get<ReviewWithProvider[]>("/reviews/me");
     return res.data;
   },
-  update: async (reviewId: number, data: { rating?: number; comment?: string }): Promise<Review> => {
+  update: async (
+    reviewId: number,
+    data: { rating?: number; comment?: string; tags?: string }
+  ): Promise<Review> => {
     const res = await api.patch<Review>(`/reviews/${reviewId}`, data);
+    return res.data;
+  },
+  reply: async (reviewId: number, provider_reply: string): Promise<Review> => {
+    const res = await api.patch<Review>(`/reviews/${reviewId}/reply`, { provider_reply });
+    return res.data;
+  },
+  flag: async (reviewId: number): Promise<Review> => {
+    const res = await api.post<Review>(`/reviews/${reviewId}/flag`);
     return res.data;
   },
   remove: async (reviewId: number): Promise<void> => {
@@ -123,8 +182,15 @@ export const verificationApi = {
     description: string;
     reference_number?: string;
     additional_info?: string;
+    id_proof_type?: string;
   }): Promise<VerificationRequest> => {
     const res = await api.post<VerificationRequest>("/verification/requests", data);
+    return res.data;
+  },
+  submitWithDocs: async (formData: FormData): Promise<VerificationRequest> => {
+    const res = await api.post<VerificationRequest>("/verification/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     return res.data;
   },
   getMyRequest: async (): Promise<VerificationRequest | null> => {
@@ -134,8 +200,8 @@ export const verificationApi = {
 };
 
 export const adminApi = {
-  getStats: async (): Promise<AdminStats> => {
-    const res = await api.get<AdminStats>("/admin/dashboard");
+  getStats: async (params?: { district?: string; category_id?: number }): Promise<AdminStats> => {
+    const res = await api.get<AdminStats>("/admin/dashboard", { params });
     return res.data;
   },
   listProviders: async (params?: {
@@ -165,9 +231,33 @@ export const adminApi = {
   },
   decideVerification: async (
     requestId: number,
-    data: { status: "VERIFIED" | "REJECTED"; admin_remarks?: string }
+    data: { status: "VERIFIED" | "REJECTED" | "REVOKED"; admin_remarks?: string }
   ): Promise<VerificationRequest> => {
     const res = await api.patch<VerificationRequest>(`/admin/verifications/${requestId}`, data);
+    return res.data;
+  },
+  listAuditLogs: async (limit = 50): Promise<AuditLogItem[]> => {
+    const res = await api.get<AuditLogItem[]>("/admin/audit-logs", { params: { limit } });
+    return res.data;
+  },
+  createCategory: async (data: {
+    name: string;
+    slug: string;
+    description: string;
+    icon_name: string;
+  }): Promise<Category> => {
+    const res = await api.post<Category>("/admin/categories", data);
+    return res.data;
+  },
+  updateCategory: async (
+    id: number,
+    data: { name?: string; description?: string; icon_name?: string; is_active?: boolean }
+  ): Promise<Category> => {
+    const res = await api.patch<Category>(`/admin/categories/${id}`, data);
+    return res.data;
+  },
+  runExpiryCheck: async (): Promise<{ expired_count: number }> => {
+    const res = await api.post<{ expired_count: number }>("/admin/verifications/expire-check");
     return res.data;
   },
   listReviews: async (params?: { q?: string; flagged_only?: boolean }): Promise<ReviewWithProvider[]> => {

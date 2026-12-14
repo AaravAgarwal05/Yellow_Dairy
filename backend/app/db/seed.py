@@ -1,15 +1,20 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
+from app.db.india_locations_data import INDIA_MAJOR_CITIES
 from app.db.init_db import init_db
+from app.db.mp_districts_data import MP_DISTRICTS
 from app.db.session import SessionLocal
 from app.models.category import ServiceCategory
+from app.models.district import MPDistrict
 from app.models.enums import AvailabilityStatus, UserRole, VerificationStatus
 from app.models.provider import ServiceProvider
 from app.models.review import Review
 from app.models.user import User
 from app.models.verification import VerificationRequest
+from app.services.provider_service import generate_unique_provider_code
 from app.services.rating_service import recalculate_provider_ratings
 
 CATEGORIES = [
@@ -410,6 +415,12 @@ DEMO_PROVIDERS = [
 
 
 def seed_database(db: Session) -> None:
+    # 0. Seed 55 Madhya Pradesh Districts
+    for name, division, lat, lon in MP_DISTRICTS:
+        if not db.query(MPDistrict).filter(MPDistrict.name == name).first():
+            db.add(MPDistrict(name=name, division=division, center_lat=lat, center_lon=lon))
+    db.flush()
+
     # 1. Seed Categories
     category_map: dict[str, ServiceCategory] = {}
     for name, slug, desc, icon in CATEGORIES:
@@ -426,7 +437,7 @@ def seed_database(db: Session) -> None:
             db.flush()
         category_map[slug] = cat
 
-    # 2. Seed Admin Account
+    # 2. Seed Admin & Super Admin Accounts
     admin = db.query(User).filter(User.email == "admin@yellowdiary.local").first()
     if not admin:
         admin = User(
@@ -440,21 +451,38 @@ def seed_database(db: Session) -> None:
         db.add(admin)
         db.flush()
 
+    super_admin = db.query(User).filter(User.email == "superadmin@yellowdiary.local").first()
+    if not super_admin:
+        super_admin = User(
+            full_name="Yellow Diary Super Admin",
+            email="superadmin@yellowdiary.local",
+            phone="9000000000",
+            password_hash=get_password_hash("SuperAdmin@12345"),
+            role=UserRole.SUPER_ADMIN,
+            is_active=True,
+        )
+        db.add(super_admin)
+        db.flush()
+
     # 3. Seed Citizen Accounts
     citizen_specs = [
-        ("Aarav Mishra", "citizen@yellowdiary.local", "9000000002", "Citizen@12345"),
+        ("Aarav Agarwal", "citizen@yellowdiary.local", "9000000002", "Citizen@12345"),
         ("Priya Kulkarni", "priya.citizen@yellowdiary.local", "9000000003", "Citizen@12345"),
         ("Rohit Saxena", "rohit.citizen@yellowdiary.local", "9000000004", "Citizen@12345"),
+        ("Neha Verma", "neha.citizen@yellowdiary.local", "9000000005", "Citizen@12345"),
+        ("Vikas Nair", "vikas.citizen@yellowdiary.local", "9000000006", "Citizen@12345"),
+        ("Anjali Deshmukh", "anjali.citizen@yellowdiary.local", "9000000007", "Citizen@12345"),
     ]
+    shared_citizen_hash = get_password_hash("Citizen@12345")
     citizens: list[User] = []
-    for full_name, email, phone, pwd in citizen_specs:
+    for full_name, email, phone, _pwd in citizen_specs:
         c = db.query(User).filter(User.email == email).first()
         if not c:
             c = User(
                 full_name=full_name,
                 email=email,
                 phone=phone,
-                password_hash=get_password_hash(pwd),
+                password_hash=shared_citizen_hash,
                 role=UserRole.CITIZEN,
                 is_active=True,
             )
@@ -482,6 +510,9 @@ def seed_database(db: Session) -> None:
         if not provider:
             cat = category_map[pdata["category_slug"]]
             provider = ServiceProvider(
+                provider_code=generate_unique_provider_code(
+                    db, "MP", pdata["city"], cat.slug
+                ),
                 user_id=user.id,
                 category_id=cat.id,
                 business_name=pdata["business_name"],
@@ -494,12 +525,23 @@ def seed_database(db: Session) -> None:
                 locality=pdata["locality"],
                 city=pdata["city"],
                 district=pdata["district"],
+                state="MP",
                 pincode=pdata["pincode"],
                 latitude=pdata["latitude"],
                 longitude=pdata["longitude"],
                 working_hours=pdata["working_hours"],
                 availability=pdata["availability"],
                 verification_status=pdata["verification_status"],
+                verified_at=(
+                    datetime.now(timezone.utc)
+                    if pdata["verification_status"] == VerificationStatus.VERIFIED
+                    else None
+                ),
+                verification_expires_at=(
+                    datetime.now(timezone.utc) + timedelta(days=365)
+                    if pdata["verification_status"] == VerificationStatus.VERIFIED
+                    else None
+                ),
                 is_active=True,
             )
             db.add(provider)
@@ -570,9 +612,258 @@ def seed_database(db: Session) -> None:
                 )
         db.flush()
 
-    # Recalculate ratings for all providers
+    # Backfill provider_code for any existing providers without one
     for provider in seeded_providers:
-        recalculate_provider_ratings(db, provider.id)
+        if not provider.provider_code:
+            cat_slug = provider.category.slug if provider.category else "serv"
+            provider.provider_code = generate_unique_provider_code(
+                db, provider.state or "MP", provider.city, cat_slug
+            )
+            db.flush()
+
+    # 6. Seed Pan-India Providers across all 36 States/UTs, 94 Major Cities, and all 10 Categories
+    existing_city_cat_pairs = {
+        (p.city.lower(), p.category_id)
+        for p in db.query(ServiceProvider.city, ServiceProvider.category_id).all()
+    }
+    existing_emails = {row[0] for row in db.query(User.email).all()}
+    existing_phones = {row[0] for row in db.query(User.phone).all()}
+    existing_codes = {
+        row[0]
+        for row in db.query(ServiceProvider.provider_code).all()
+        if row[0]
+    }
+    shared_provider_hash = get_password_hash("Provider@12345")
+
+    surnames = [
+        "Sharma", "Patel", "Verma", "Nair", "Kulkarni",
+        "Gupta", "Singh", "Rao", "Das", "Mehta",
+        "Joshi", "Reddy", "Iyer", "Chauhan", "Bansal",
+    ]
+    localities = [
+        "Central Market", "Civil Lines", "Station Road", "Gandhi Nagar",
+        "Shastri Nagar", "Model Town", "Sector 4", "MG Road",
+        "Subhash Chowk", "Nehru Colony",
+    ]
+    ver_cycle = [
+        VerificationStatus.VERIFIED,
+        VerificationStatus.VERIFIED,
+        VerificationStatus.PENDING_VERIFICATION,
+        VerificationStatus.UNVERIFIED,
+        VerificationStatus.VERIFIED,
+        VerificationStatus.REJECTED,
+        VerificationStatus.VERIFIED,
+        VerificationStatus.PENDING_VERIFICATION,
+        VerificationStatus.UNVERIFIED,
+        VerificationStatus.REVOKED,
+    ]
+    avail_cycle = [
+        AvailabilityStatus.AVAILABLE,
+        AvailabilityStatus.AVAILABLE,
+        AvailabilityStatus.AVAILABLE,
+        AvailabilityStatus.BUSY,
+        AvailabilityStatus.ON_LEAVE,
+    ]
+    review_templates = [
+        (5, "Very punctual, transparent pricing, and neat workmanship.", "Punctual, Fair Pricing"),
+        (5, "Resolved the issue quickly on the first visit. Highly recommended!", "Quality Work, Polite"),
+        (4, "Good service overall. Arrived within the promised time slot.", "Punctual, Clean Execution"),
+        (3, "Work was completed, though it took a bit longer than expected.", "Fair Pricing"),
+        (2, "Average experience; had to follow up once for minor adjustment.", "Polite"),
+        (1, "Technician arrived late and visiting charge was higher than discussed.", None),
+    ]
+
+    phone_counter = 9100000000
+    now_utc = datetime.now(timezone.utc)
+    newly_created_providers: list[tuple[ServiceProvider, int]] = []
+
+    for city_idx, (city_name, city_code, state_code, state_name, base_lat, base_lon) in enumerate(
+        INDIA_MAJOR_CITIES
+    ):
+        for cat_idx, (cat_name, cat_slug, _desc, _icon) in enumerate(CATEGORIES):
+            cat = category_map[cat_slug]
+            if (city_name.lower(), cat.id) in existing_city_cat_pairs:
+                continue
+
+            combo_idx = city_idx * len(CATEGORIES) + cat_idx
+            email = f"demo.{state_code.lower()}.{city_code.lower()}.{cat_slug}@yellowdiary.local"
+            while email in existing_emails:
+                email = f"demo.{combo_idx}.{cat_slug}@yellowdiary.local"
+            existing_emails.add(email)
+
+            phone_counter += 1
+            while str(phone_counter) in existing_phones:
+                phone_counter += 1
+            phone_str = str(phone_counter)
+            existing_phones.add(phone_str)
+
+            surname = surnames[combo_idx % len(surnames)]
+            owner_name = f"{surname} {cat_name.split()[0]} Pro"
+            user = User(
+                full_name=owner_name,
+                email=email,
+                phone=phone_str,
+                password_hash=shared_provider_hash,
+                role=UserRole.PROVIDER,
+                is_active=True,
+            )
+            db.add(user)
+            db.flush()
+
+            code_prefix = f"{state_code}-{city_code}-{cat_slug[:4].upper()}"
+            from app.utils.geo import build_provider_code_prefix
+            code_prefix = build_provider_code_prefix(state_code, city_name, cat_slug)
+            seq = 1
+            while f"{code_prefix}-{seq:04d}" in existing_codes:
+                seq += 1
+            p_code = f"{code_prefix}-{seq:04d}"
+            existing_codes.add(p_code)
+
+            ver_status = ver_cycle[combo_idx % len(ver_cycle)]
+            avail_status = avail_cycle[combo_idx % len(avail_cycle)]
+            # Spread localities across realistic city neighbourhoods (~2-6 km apart)
+            locality_offsets = [
+                (0.008, -0.012),
+                (-0.025, 0.018),
+                (0.032, 0.024),
+                (-0.018, -0.034),
+                (0.041, -0.022),
+                (-0.038, 0.009),
+                (0.015, 0.042),
+                (-0.006, 0.028),
+                (0.029, -0.038),
+                (-0.044, -0.015),
+            ]
+            loc_idx = (city_idx + cat_idx) % len(localities)
+            locality = localities[loc_idx]
+            lat_offset, lon_offset = locality_offsets[loc_idx]
+
+            prov = ServiceProvider(
+                provider_code=p_code,
+                user_id=user.id,
+                category_id=cat.id,
+                business_name=f"{city_name} {surname} {cat_name}",
+                description=(
+                    f"Demo listing: Trusted {cat_name.lower()} services in {locality}, "
+                    f"{city_name} ({state_name}). Transparent visiting charges and doorstep support."
+                ),
+                experience_years=2 + (combo_idx % 16),
+                visiting_charge=float(149 + (combo_idx % 8) * 50),
+                phone=phone_str,
+                email=email,
+                address=f"Shop {10 + (combo_idx % 90)}, {locality}",
+                locality=locality,
+                city=city_name,
+                district=city_name,
+                state=state_code,
+                pincode=f"{400000 + (city_idx * 101 + cat_idx) % 499999:06d}",
+                latitude=round(base_lat + lat_offset, 6),
+                longitude=round(base_lon + lon_offset, 6),
+                working_hours="8:30 AM - 8:30 PM",
+                availability=avail_status,
+                verification_status=ver_status,
+                verified_at=now_utc if ver_status == VerificationStatus.VERIFIED else None,
+                verification_expires_at=(
+                    now_utc + timedelta(days=365)
+                    if ver_status == VerificationStatus.VERIFIED
+                    else None
+                ),
+                is_active=True,
+            )
+            db.add(prov)
+            newly_created_providers.append((prov, combo_idx))
+            existing_city_cat_pairs.add((city_name.lower(), cat.id))
+
+    db.flush()
+
+    # Add verification requests & varied 1-5 star reviews for newly created providers
+    ver_reqs_to_add = []
+    reviews_to_add = []
+    for prov, combo_idx in newly_created_providers:
+        if prov.verification_status != VerificationStatus.UNVERIFIED:
+            ver_reqs_to_add.append(
+                VerificationRequest(
+                    provider_id=prov.id,
+                    description=f"Demo KYC verification for {prov.business_name} in {prov.city}.",
+                    reference_number=f"KYC-{prov.provider_code}",
+                    id_proof_type="Masked Aadhaar",
+                    status=prov.verification_status,
+                    admin_remarks=(
+                        "Approved in pan-India demo dataset."
+                        if prov.verification_status == VerificationStatus.VERIFIED
+                        else "Address proof unclear; please re-upload."
+                        if prov.verification_status == VerificationStatus.REJECTED
+                        else "Badge revoked in demo audit."
+                        if prov.verification_status == VerificationStatus.REVOKED
+                        else None
+                    ),
+                    reviewed_by=(
+                        admin.id
+                        if prov.verification_status != VerificationStatus.PENDING_VERIFICATION
+                        else None
+                    ),
+                    reviewed_at=(
+                        now_utc
+                        if prov.verification_status != VerificationStatus.PENDING_VERIFICATION
+                        else None
+                    ),
+                )
+            )
+
+        # 1 to 4 reviews with varied 1-5 star ratings
+        num_revs = 1 + (combo_idx % 4)
+        for j in range(num_revs):
+            tmpl_idx = (combo_idx + j * 2) % len(review_templates)
+            rating_val, comment_txt, tags_txt = review_templates[tmpl_idx]
+            reviews_to_add.append(
+                Review(
+                    provider_id=prov.id,
+                    citizen_id=citizens[j % len(citizens)].id,
+                    rating=rating_val,
+                    comment=comment_txt,
+                    tags=tags_txt,
+                    provider_reply=(
+                        "Thank you for choosing our service!"
+                        if j == 0 and rating_val >= 4
+                        else None
+                    ),
+                    replied_at=now_utc if (j == 0 and rating_val >= 4) else None,
+                    is_flagged=(rating_val == 1 and combo_idx % 10 == 0),
+                )
+            )
+
+    if ver_reqs_to_add:
+        db.add_all(ver_reqs_to_add)
+    if reviews_to_add:
+        db.add_all(reviews_to_add)
+    db.flush()
+
+    # Fast batch recalculation of avg_rating, review_count, weighted_score for all providers
+    platform_avg = float(
+        db.query(func.coalesce(func.avg(Review.rating), 0.0))
+        .filter(Review.is_deleted.is_(False))
+        .scalar()
+        or 0.0
+    )
+    stats_rows = (
+        db.query(
+            Review.provider_id,
+            func.count(Review.id),
+            func.coalesce(func.avg(Review.rating), 0.0),
+        )
+        .filter(Review.is_deleted.is_(False))
+        .group_by(Review.provider_id)
+        .all()
+    )
+    stats_map = {pid: (int(cnt), float(avg)) for pid, cnt, avg in stats_rows}
+    m = 5
+    for prov in db.query(ServiceProvider).all():
+        v, r = stats_map.get(prov.id, (0, 0.0))
+        prov.review_count = v
+        prov.avg_rating = round(r, 2)
+        prov.weighted_score = (
+            round((v / (v + m)) * r + (m / (v + m)) * platform_avg, 3) if v > 0 else 0.0
+        )
 
     db.commit()
 

@@ -10,9 +10,9 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { categoriesApi, providersApi } from "../services/endpoints";
-import type { AvailabilityStatus } from "../types";
-import { DEFAULT_MP_CENTER, MP_CITIES } from "../utils/constants";
+import { categoriesApi, metaApi, providersApi } from "../services/endpoints";
+import type { AvailabilityStatus, Provider } from "../types";
+import { DEFAULT_MP_CENTER } from "../utils/constants";
 import {
   Button,
   Card,
@@ -22,13 +22,14 @@ import {
   Skeleton,
 } from "../components/common/UI";
 import { ProviderCard } from "../components/providers/ProviderCard";
-import { ProviderMap } from "../components/maps/ProviderMap";
+import { ProviderMap, type MapBounds } from "../components/maps/ProviderMap";
 
 export function ExplorePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [q, setQ] = useState(searchParams.get("q") || "");
   const [categoryId, setCategoryId] = useState(searchParams.get("category_id") || "");
+  const [selectedState, setSelectedState] = useState(searchParams.get("state") || "");
   const [city, setCity] = useState(searchParams.get("city") || "");
   const [minRating, setMinRating] = useState(searchParams.get("min_rating") || "");
   const [verifiedOnly, setVerifiedOnly] = useState(
@@ -38,37 +39,53 @@ export function ExplorePage() {
     searchParams.get("availability") || ""
   );
   const [maxCharge, setMaxCharge] = useState(searchParams.get("max_charge") || "");
+  const [radiusKm, setRadiusKm] = useState(searchParams.get("radius_km") || "");
   const [sortBy, setSortBy] = useState<
     "highest_rated" | "lowest_charge" | "verified_first" | "nearest"
   >((searchParams.get("sort_by") as "highest_rated") || "highest_rated");
   const [page, setPage] = useState(Number(searchParams.get("page") || 1));
 
-  const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [viewMode, setViewMode] = useState<"list" | "map">(
+    searchParams.get("view") === "map" ? "map" : "list"
+  );
+
+  useEffect(() => {
+    const urlView = searchParams.get("view");
+    if (urlView === "map") setViewMode("map");
+    else if (urlView === "list") setViewMode("list");
+  }, [searchParams]);
   const [userCoords, setUserCoords] = useState<[number, number] | null>(null);
   const [locating, setLocating] = useState(false);
+  const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
+  const [boundsProviders, setBoundsProviders] = useState<Provider[] | null>(null);
+  const [searchingBounds, setSearchingBounds] = useState(false);
 
   // Sync URL params when filters change
   useEffect(() => {
     const next = new URLSearchParams();
     if (q.trim()) next.set("q", q.trim());
     if (categoryId) next.set("category_id", categoryId);
+    if (selectedState) next.set("state", selectedState);
     if (city) next.set("city", city);
     if (minRating) next.set("min_rating", minRating);
     if (verifiedOnly) next.set("verified_only", "true");
     if (availability) next.set("availability", availability);
     if (maxCharge) next.set("max_charge", maxCharge);
     if (sortBy !== "highest_rated") next.set("sort_by", sortBy);
+    if (viewMode === "map") next.set("view", "map");
     if (page > 1) next.set("page", String(page));
     setSearchParams(next, { replace: true });
   }, [
     q,
     categoryId,
+    selectedState,
     city,
     minRating,
     verifiedOnly,
     availability,
     maxCharge,
     sortBy,
+    viewMode,
     page,
     setSearchParams,
   ]);
@@ -77,6 +94,25 @@ export function ExplorePage() {
     queryKey: ["categories"],
     queryFn: categoriesApi.list,
   });
+
+  const { data: states } = useQuery({
+    queryKey: ["india-states"],
+    queryFn: metaApi.states,
+  });
+
+  const { data: cities } = useQuery({
+    queryKey: ["india-cities", selectedState],
+    queryFn: () => metaApi.cities(selectedState),
+    enabled: Boolean(selectedState),
+  });
+
+  const selectedCityObj = selectedState
+    ? cities?.find((c) => c.name.toLowerCase() === city.toLowerCase())
+    : undefined;
+  const effectiveLat =
+    userCoords?.[0] ?? (radiusKm && selectedCityObj ? selectedCityObj.latitude : undefined);
+  const effectiveLon =
+    userCoords?.[1] ?? (radiusKm && selectedCityObj ? selectedCityObj.longitude : undefined);
 
   const {
     data: providersData,
@@ -88,31 +124,49 @@ export function ExplorePage() {
       "providers",
       q,
       categoryId,
+      selectedState,
       city,
       minRating,
       verifiedOnly,
       availability,
       maxCharge,
+      radiusKm,
       sortBy,
       page,
       viewMode,
-      userCoords,
+      effectiveLat,
+      effectiveLon,
     ],
     queryFn: () =>
       providersApi.search({
         q: q.trim() || undefined,
         category_id: categoryId ? Number(categoryId) : undefined,
-        city: city || undefined,
+        state: selectedState || undefined,
+        city: radiusKm && selectedCityObj ? undefined : city || undefined,
         min_rating: minRating ? Number(minRating) : undefined,
         verified_only: verifiedOnly || undefined,
         availability: (availability as AvailabilityStatus) || undefined,
         max_charge: maxCharge ? Number(maxCharge) : undefined,
-        latitude: userCoords?.[0],
-        longitude: userCoords?.[1],
+        latitude: effectiveLat,
+        longitude: effectiveLon,
+        radius_km: radiusKm && effectiveLat !== undefined ? Number(radiusKm) : undefined,
         sort_by: sortBy,
-        page: viewMode === "map" ? 1 : page,
-        limit: viewMode === "map" ? 50 : 9,
+        page,
+        limit: 9,
       }),
+    enabled: viewMode === "list",
+  });
+
+  const { data: mapHierarchyProviders, isLoading: isLoadingMap } = useQuery({
+    queryKey: ["map-hierarchy", selectedState, city, categoryId, verifiedOnly],
+    queryFn: () =>
+      providersApi.mapHierarchy({
+        state: selectedState || undefined,
+        city: city || undefined,
+        category_id: categoryId ? Number(categoryId) : undefined,
+        verified_only: verifiedOnly || undefined,
+      }),
+    enabled: viewMode === "map",
   });
 
   const handleUseMyLocation = () => {
@@ -143,37 +197,63 @@ export function ExplorePage() {
   const clearFilters = () => {
     setQ("");
     setCategoryId("");
+    setSelectedState("");
     setCity("");
     setMinRating("");
     setVerifiedOnly(false);
     setAvailability("");
     setMaxCharge("");
+    setRadiusKm("");
+    setBoundsProviders(null);
+    setPendingBounds(null);
     setSortBy("highest_rated");
     setPage(1);
   };
 
-  // Determine map center
-  const selectedCityObj = MP_CITIES.find(
-    (c) => c.name.toLowerCase() === city.toLowerCase()
-  );
+  const handleSearchThisArea = async () => {
+    if (!pendingBounds) return;
+    setSearchingBounds(true);
+    try {
+      const items = await providersApi.bounds({
+        ...pendingBounds,
+        category_id: categoryId ? Number(categoryId) : undefined,
+        verified_only: verifiedOnly || undefined,
+      });
+      setBoundsProviders(items);
+      setPendingBounds(null);
+      toast.success(`Found ${items.length} providers in this map area.`);
+    } catch {
+      toast.error("Could not search this map area.");
+    } finally {
+      setSearchingBounds(false);
+    }
+  };
+
+  // Determine map center & hierarchy bounds
+  const statePoints: [number, number][] | null =
+    selectedState && cities && cities.length > 0
+      ? cities.map((c) => [c.latitude, c.longitude])
+      : null;
+  const cityCenter: [number, number] | null = selectedCityObj
+    ? [selectedCityObj.latitude, selectedCityObj.longitude]
+    : null;
   const mapCenter: [number, number] = userCoords
     ? userCoords
-    : selectedCityObj
-    ? [selectedCityObj.latitude, selectedCityObj.longitude]
-    : providersData?.items[0]
-    ? [providersData.items[0].latitude, providersData.items[0].longitude]
-    : DEFAULT_MP_CENTER;
-  const mapZoom = userCoords || selectedCityObj ? 12 : 7;
+    : cityCenter
+    ? cityCenter
+    : [22.5, 79.0];
+  const mapZoom = userCoords || cityCenter ? 12 : 5;
+  const activeMapProviders = boundsProviders ?? mapHierarchyProviders ?? [];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header + View Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal dark:text-white">
             Explore Local Services
           </h1>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-sm text-muted dark:text-gray-400 mt-1">
             Search and filter service providers across Madhya Pradesh.
           </p>
         </div>
@@ -189,14 +269,14 @@ export function ExplorePage() {
             <Crosshair className="w-4 h-4" />
             {locating ? "Locating..." : "Use My Location"}
           </Button>
-          <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5">
+          <div className="inline-flex rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#1c1d21] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("list")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                 viewMode === "list"
-                  ? "bg-charcoal text-white"
-                  : "text-gray-600 hover:text-charcoal"
+                  ? "bg-charcoal dark:bg-primary text-white dark:text-charcoal"
+                  : "text-gray-600 dark:text-gray-300 hover:text-charcoal dark:hover:text-white"
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -207,8 +287,8 @@ export function ExplorePage() {
               onClick={() => setViewMode("map")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                 viewMode === "map"
-                  ? "bg-charcoal text-white"
-                  : "text-gray-600 hover:text-charcoal"
+                  ? "bg-charcoal dark:bg-primary text-white dark:text-charcoal"
+                  : "text-gray-600 dark:text-gray-300 hover:text-charcoal dark:hover:text-white"
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
@@ -251,19 +331,43 @@ export function ExplorePage() {
           </Select>
 
           <Select
+            value={selectedState}
+            onChange={(e) => {
+              setSelectedState(e.target.value);
+              setCity("");
+              setBoundsProviders(null);
+              setPage(1);
+            }}
+            aria-label="Filter by state"
+          >
+            <option value="">All Indian States</option>
+            {states?.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name} ({s.code})
+              </option>
+            ))}
+          </Select>
+
+          <Select
             value={city}
             onChange={(e) => {
               setCity(e.target.value);
+              setBoundsProviders(null);
               setPage(1);
             }}
+            disabled={!selectedState}
+            className="disabled:opacity-60"
             aria-label="Filter by city"
           >
-            <option value="">All MP Cities</option>
-            {MP_CITIES.map((c) => (
-              <option key={c.name} value={c.name}>
-                {c.name}
-              </option>
-            ))}
+            <option value="">
+              {selectedState ? "All Cities in State" : "Select State First"}
+            </option>
+            {selectedState &&
+              cities?.map((c) => (
+                <option key={`${c.state_code}-${c.name}`} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
           </Select>
 
           <Select
@@ -298,9 +402,9 @@ export function ExplorePage() {
         </div>
 
         {/* Secondary Filter Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-charcoal cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-charcoal dark:text-gray-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={verifiedOnly}
@@ -314,14 +418,14 @@ export function ExplorePage() {
             </label>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">Availability:</span>
+              <span className="text-xs text-muted dark:text-gray-400">Availability:</span>
               <select
                 value={availability}
                 onChange={(e) => {
                   setAvailability(e.target.value);
                   setPage(1);
                 }}
-                className="text-xs border border-gray-300 rounded-md px-2 py-1 bg-white"
+                className="text-xs border border-gray-300 dark:border-white/15 rounded-md px-2 py-1 bg-white dark:bg-[#141518] dark:text-gray-100"
               >
                 <option value="">Any</option>
                 <option value="AVAILABLE">Available</option>
@@ -331,7 +435,27 @@ export function ExplorePage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted">Max Charge (₹):</span>
+              <span className="text-xs text-muted dark:text-gray-400">Radius:</span>
+              <select
+                value={radiusKm}
+                onChange={(e) => {
+                  setRadiusKm(e.target.value);
+                  setPage(1);
+                }}
+                disabled={!userCoords && !selectedCityObj}
+                className="text-xs border border-gray-300 dark:border-white/15 rounded-md px-2 py-1 bg-white dark:bg-[#141518] dark:text-gray-100 disabled:opacity-50"
+              >
+                <option value="">Any Distance</option>
+                <option value="2">Within 2 km</option>
+                <option value="5">Within 5 km</option>
+                <option value="10">Within 10 km</option>
+                <option value="25">Within 25 km</option>
+                <option value="50">Within 50 km</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted dark:text-gray-400">Max Charge (₹):</span>
               <input
                 type="number"
                 min={0}
@@ -341,16 +465,16 @@ export function ExplorePage() {
                   setMaxCharge(e.target.value);
                   setPage(1);
                 }}
-                className="w-24 text-xs border border-gray-300 rounded-md px-2 py-1 bg-white"
+                className="w-24 text-xs border border-gray-300 dark:border-white/15 rounded-md px-2 py-1 bg-white dark:bg-[#141518] dark:text-gray-100"
               />
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {providersData && (
-              <span className="text-xs text-muted">
-                Showing <strong className="text-charcoal">{providersData.items.length}</strong> of{" "}
-                <strong className="text-charcoal">{providersData.total}</strong> providers
+              <span className="text-xs text-muted dark:text-gray-400">
+                Showing <strong className="text-charcoal dark:text-white">{providersData.items.length}</strong> of{" "}
+                <strong className="text-charcoal dark:text-white">{providersData.total}</strong> providers
               </span>
             )}
             <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
@@ -362,13 +486,13 @@ export function ExplorePage() {
       </Card>
 
       {/* Results Area */}
-      {isLoading ? (
+      {(viewMode === "list" ? isLoading : isLoadingMap) ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-64" />
           ))}
         </div>
-      ) : isError ? (
+      ) : viewMode === "list" && isError ? (
         <EmptyState
           icon={SlidersHorizontal}
           title="Unable to load service providers"
@@ -379,6 +503,54 @@ export function ExplorePage() {
             </Button>
           }
         />
+      ) : viewMode === "map" ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted dark:text-gray-300 bg-white dark:bg-[#1c1d21] px-4 py-2.5 rounded-lg border border-gray-200 dark:border-white/10">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-charcoal dark:text-primary font-bold">
+                {city
+                  ? `City View (${city}): Top ${activeMapProviders.length} providers`
+                  : selectedState
+                  ? `State View (${selectedState}): Top verified provider per major city (${activeMapProviders.length})`
+                  : `India View: Top-rated provider per state (${activeMapProviders.length} states)`}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-success inline-block border border-primary" />
+                Verified
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-secondary-dark inline-block border border-gray-300" />
+                Unverified / Pending
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {pendingBounds && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleSearchThisArea}
+                  disabled={searchingBounds}
+                >
+                  {searchingBounds ? "Searching..." : "Search This Area"}
+                </Button>
+              )}
+              <span>Click any marker to view details</span>
+            </div>
+          </div>
+          <ProviderMap
+            providers={activeMapProviders}
+            center={mapCenter}
+            zoom={mapZoom}
+            userLocation={userCoords}
+            heightClass="h-[560px]"
+            onBoundsMoved={(b) => setPendingBounds(b)}
+            focusState={selectedState || undefined}
+            focusCity={city || undefined}
+            statePoints={statePoints}
+            cityCenter={cityCenter}
+          />
+        </div>
       ) : !providersData || providersData.items.length === 0 ? (
         <EmptyState
           icon={Search}
@@ -390,29 +562,6 @@ export function ExplorePage() {
             </Button>
           }
         />
-      ) : viewMode === "map" ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted bg-white px-4 py-2.5 rounded-lg border border-gray-200">
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-success inline-block border border-primary" />
-                Verified Provider
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-secondary-dark inline-block border border-gray-300" />
-                Unverified / Pending
-              </span>
-            </div>
-            <span>Click any marker to view details and open profile</span>
-          </div>
-          <ProviderMap
-            providers={providersData.items}
-            center={mapCenter}
-            zoom={mapZoom}
-            userLocation={userCoords}
-            heightClass="h-[540px]"
-          />
-        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

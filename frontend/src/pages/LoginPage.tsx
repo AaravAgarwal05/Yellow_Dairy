@@ -59,10 +59,10 @@ export function LoginPage() {
           <div className="w-12 h-12 rounded-xl bg-primary text-charcoal flex items-center justify-center mx-auto shadow-sm">
             <BookOpen className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-charcoal mt-4">
+          <h1 className="text-2xl font-extrabold text-charcoal dark:text-white mt-4">
             Sign in to Yellow Diary
           </h1>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-sm text-muted dark:text-gray-400 mt-1">
             Access your citizen, provider, or admin account
           </p>
         </div>
@@ -70,7 +70,7 @@ export function LoginPage() {
         <Card className="p-6 sm:p-8">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1">
+              <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
                 Email Address
               </label>
               <Input
@@ -84,7 +84,7 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-charcoal mb-1">
+              <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
                 Password
               </label>
               <Input
@@ -142,9 +142,9 @@ export function LoginPage() {
             </div>
           </div>
 
-          <p className="text-center text-sm text-muted mt-6">
+          <p className="text-center text-sm text-muted dark:text-gray-400 mt-6">
             New to Yellow Diary?{" "}
-            <Link to="/register" className="font-semibold text-charcoal hover:underline">
+            <Link to="/register" className="font-semibold text-charcoal dark:text-primary hover:underline">
               Create an account
             </Link>
           </p>

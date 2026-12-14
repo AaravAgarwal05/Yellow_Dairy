@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -20,15 +21,32 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { adminApi } from "../../services/endpoints";
-import { Card, Skeleton } from "../../components/common/UI";
+import { adminApi, categoriesApi, metaApi } from "../../services/endpoints";
+import { Card, Select, Skeleton } from "../../components/common/UI";
 
 const PIE_COLORS = ["#21865B", "#F5C542", "#DC4545", "#6B7280"];
 
 export function AdminDashboardPage() {
+  const [district, setDistrict] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+
+  const { data: districts } = useQuery({
+    queryKey: ["mp-districts"],
+    queryFn: metaApi.districts,
+  });
+
+  const { data: categories } = useQuery({
+    queryKey: ["categories"],
+    queryFn: categoriesApi.list,
+  });
+
   const { data: stats, isLoading } = useQuery({
-    queryKey: ["admin-stats"],
-    queryFn: adminApi.getStats,
+    queryKey: ["admin-stats", district, categoryId],
+    queryFn: () =>
+      adminApi.getStats({
+        district: district || undefined,
+        category_id: categoryId ? Number(categoryId) : undefined,
+      }),
   });
 
   if (isLoading || !stats) {
@@ -91,11 +109,41 @@ export function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">Admin Analytics Dashboard</h1>
-        <p className="text-sm text-muted mt-0.5">
-          Real-time platform metrics across Madhya Pradesh.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">Admin Analytics Dashboard</h1>
+          <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
+            Real-time platform metrics across Madhya Pradesh.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select
+            value={district}
+            onChange={(e) => setDistrict(e.target.value)}
+            className="w-44"
+            aria-label="Filter by district"
+          >
+            <option value="">All 55 Districts</option>
+            {districts?.map((d) => (
+              <option key={d.id} value={d.name}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="w-44"
+            aria-label="Filter by category"
+          >
+            <option value="">All Categories</option>
+            {categories?.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -106,8 +154,8 @@ export function AdminDashboardPage() {
             <Link key={kpi.label} to={kpi.to}>
               <Card className="p-5 hover:border-primary transition-colors flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-muted">{kpi.label}</p>
-                  <p className="text-2xl font-extrabold text-charcoal mt-1">
+                  <p className="text-xs font-medium text-muted dark:text-gray-400">{kpi.label}</p>
+                  <p className="text-2xl font-extrabold text-charcoal dark:text-white mt-1">
                     {kpi.value}
                   </p>
                 </div>
@@ -125,7 +173,7 @@ export function AdminDashboardPage() {
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="p-6">
-          <h2 className="text-base font-bold text-charcoal mb-4">
+          <h2 className="text-base font-bold text-charcoal dark:text-white mb-4">
             Providers by Category
           </h2>
           <div className="h-64">
@@ -149,7 +197,7 @@ export function AdminDashboardPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-base font-bold text-charcoal mb-4">
+          <h2 className="text-base font-bold text-charcoal dark:text-white mb-4">
             Providers by City
           </h2>
           <div className="h-64">
@@ -166,7 +214,7 @@ export function AdminDashboardPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-base font-bold text-charcoal mb-4">
+          <h2 className="text-base font-bold text-charcoal dark:text-white mb-4">
             Verification Status Distribution
           </h2>
           <div className="h-64">
@@ -192,7 +240,7 @@ export function AdminDashboardPage() {
         </Card>
 
         <Card className="p-6">
-          <h2 className="text-base font-bold text-charcoal mb-4">
+          <h2 className="text-base font-bold text-charcoal dark:text-white mb-4">
             Rating Distribution
           </h2>
           <div className="h-64">

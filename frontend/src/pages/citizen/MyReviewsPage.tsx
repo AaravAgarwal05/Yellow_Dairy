@@ -45,8 +45,8 @@ export function MyReviewsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">My Reviews</h1>
-        <p className="text-sm text-muted mt-0.5">
+        <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">My Reviews</h1>
+        <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
           View and edit reviews you have submitted for service providers.
         </p>
       </div>
@@ -77,11 +77,11 @@ export function MyReviewsPage() {
                   <div>
                     <Link
                       to={`/providers/${rev.provider_id}`}
-                      className="text-base font-bold text-charcoal hover:underline"
+                      className="text-base font-bold text-charcoal dark:text-white hover:underline"
                     >
                       {rev.provider_name}
                     </Link>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-muted dark:text-gray-400">
                       {rev.category_name} • {rev.provider_city} • {formatDate(rev.created_at)}
                     </p>
                   </div>
@@ -153,7 +153,7 @@ export function MyReviewsPage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-700 leading-relaxed">{rev.comment}</p>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{rev.comment}</p>
                 )}
               </Card>
             );

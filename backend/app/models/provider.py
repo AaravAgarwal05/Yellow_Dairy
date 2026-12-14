@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -12,8 +12,14 @@ def utcnow() -> datetime:
 
 class ServiceProvider(Base):
     __tablename__ = "service_providers"
+    __table_args__ = (
+        Index("idx_provider_fast_search", "category_id", "city", "district", "verification_status", "is_active"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    provider_code: Mapped[str | None] = mapped_column(
+        String(32), unique=True, index=True, nullable=True
+    )
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
@@ -30,6 +36,7 @@ class ServiceProvider(Base):
     locality: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
     city: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     district: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    state: Mapped[str] = mapped_column(String(50), default="MP", index=True, nullable=False)
     pincode: Mapped[str] = mapped_column(String(10), nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
@@ -45,6 +52,10 @@ class ServiceProvider(Base):
         default=VerificationStatus.UNVERIFIED,
         index=True,
         nullable=False,
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     avg_rating: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     review_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

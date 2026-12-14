@@ -1,8 +1,9 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import case
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import require_roles
+from app.api.deps import get_optional_user, require_roles
 from app.db.session import get_db
 from app.models.category import ServiceCategory
 from app.models.enums import AvailabilityStatus, UserRole, VerificationStatus
@@ -14,7 +15,13 @@ from app.schemas.provider import (
     ProviderResponse,
     ProviderUpdate,
 )
-from app.services.provider_service import search_providers_query, serialize_provider
+from app.services.provider_service import (
+    generate_unique_provider_code,
+    resolve_provider,
+    search_providers_in_bounds,
+    search_providers_query,
+    serialize_provider,
+)
 
 router = APIRouter(prefix="/providers", tags=["Providers"])
 
@@ -22,6 +29,7 @@ router = APIRouter(prefix="/providers", tags=["Providers"])
 @router.get("/featured", response_model=List[ProviderResponse])
 def get_featured_providers(
     limit: int = Query(default=6, ge=1, le=20),
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     providers = (
@@ -35,7 +43,102 @@ def get_featured_providers(
         .limit(limit)
         .all()
     )
-    return [serialize_provider(p) for p in providers]
+    mask_phone = current_user is None
+    return [serialize_provider(p, mask_phone=mask_phone) for p in providers]
+
+
+@router.get("/map-hierarchy", response_model=List[ProviderResponse])
+def get_map_hierarchy_providers(
+    state: Optional[str] = Query(default=None),
+    city: Optional[str] = Query(default=None),
+    category_id: Optional[int] = Query(default=None),
+    verified_only: bool = Query(default=False),
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    mask_phone = current_user is None
+    verified_rank = case(
+        (ServiceProvider.verification_status == VerificationStatus.VERIFIED, 0),
+        else_=1,
+    )
+    query = (
+        db.query(ServiceProvider)
+        .options(joinedload(ServiceProvider.category), joinedload(ServiceProvider.user))
+        .filter(ServiceProvider.is_active.is_(True))
+    )
+    if category_id is not None:
+        query = query.filter(ServiceProvider.category_id == category_id)
+    if verified_only:
+        query = query.filter(ServiceProvider.verification_status == VerificationStatus.VERIFIED)
+
+    if city and city.strip():
+        query = query.filter(ServiceProvider.city.ilike(f"%{city.strip()}%"))
+        if state and state.strip():
+            query = query.filter(ServiceProvider.state.ilike(f"%{state.strip()}%"))
+        providers = (
+            query.order_by(
+                verified_rank.asc(),
+                ServiceProvider.weighted_score.desc(),
+                ServiceProvider.avg_rating.desc(),
+            )
+            .limit(30)
+            .all()
+        )
+        return [serialize_provider(p, mask_phone=mask_phone) for p in providers]
+
+    if state and state.strip():
+        query = query.filter(ServiceProvider.state.ilike(f"%{state.strip()}%"))
+        all_in_state = query.order_by(
+            verified_rank.asc(),
+            ServiceProvider.weighted_score.desc(),
+            ServiceProvider.avg_rating.desc(),
+        ).all()
+        seen_cities: set[str] = set()
+        picked: List[ServiceProvider] = []
+        for p in all_in_state:
+            key = p.city.strip().lower()
+            if key not in seen_cities:
+                seen_cities.add(key)
+                picked.append(p)
+        return [serialize_provider(p, mask_phone=mask_phone) for p in picked]
+
+    # Default All-India view: 1 highest-rated provider per state
+    all_providers = query.order_by(
+        verified_rank.asc(),
+        ServiceProvider.weighted_score.desc(),
+        ServiceProvider.avg_rating.desc(),
+    ).all()
+    seen_states: set[str] = set()
+    picked_states: List[ServiceProvider] = []
+    for p in all_providers:
+        st_key = (p.state or "MP").strip().upper()
+        if st_key not in seen_states:
+            seen_states.add(st_key)
+            picked_states.append(p)
+    return [serialize_provider(p, mask_phone=mask_phone) for p in picked_states]
+
+
+@router.get("/bounds", response_model=List[ProviderResponse])
+def list_providers_in_bounds(
+    min_lat: float = Query(..., ge=-90.0, le=90.0),
+    max_lat: float = Query(..., ge=-90.0, le=90.0),
+    min_lon: float = Query(..., ge=-180.0, le=180.0),
+    max_lon: float = Query(..., ge=-180.0, le=180.0),
+    category_id: Optional[int] = Query(default=None),
+    verified_only: bool = Query(default=False),
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    return search_providers_in_bounds(
+        db=db,
+        min_lat=min_lat,
+        max_lat=max_lat,
+        min_lon=min_lon,
+        max_lon=max_lon,
+        category_id=category_id,
+        verified_only=verified_only,
+        mask_phone=current_user is None,
+    )
 
 
 @router.get("/search", response_model=ProviderListResponse)
@@ -45,6 +148,7 @@ def list_or_search_providers(
     category_id: Optional[int] = Query(default=None),
     city: Optional[str] = Query(default=None),
     district: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
     min_rating: Optional[float] = Query(default=None, ge=0.0, le=5.0),
     verified_only: bool = Query(default=False),
     availability: Optional[AvailabilityStatus] = Query(default=None),
@@ -58,6 +162,7 @@ def list_or_search_providers(
     ),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=12, ge=1, le=100),
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     return search_providers_query(
@@ -66,6 +171,7 @@ def list_or_search_providers(
         category_id=category_id,
         city=city,
         district=district,
+        state=state,
         min_rating=min_rating,
         verified_only=verified_only,
         availability=availability,
@@ -76,23 +182,23 @@ def list_or_search_providers(
         sort_by=sort_by,
         page=page,
         limit=limit,
+        mask_phone=current_user is None,
     )
 
 
-@router.get("/{provider_id}", response_model=ProviderResponse)
-def get_provider(provider_id: int, db: Session = Depends(get_db)):
-    provider = (
-        db.query(ServiceProvider)
-        .options(joinedload(ServiceProvider.category), joinedload(ServiceProvider.user))
-        .filter(ServiceProvider.id == provider_id, ServiceProvider.is_active.is_(True))
-        .first()
-    )
+@router.get("/{provider_ref}", response_model=ProviderResponse)
+def get_provider(
+    provider_ref: str,
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    provider = resolve_provider(db, provider_ref)
     if not provider:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Service provider not found.",
         )
-    return serialize_provider(provider)
+    return serialize_provider(provider, mask_phone=current_user is None)
 
 
 @router.post("", response_model=ProviderResponse, status_code=status.HTTP_201_CREATED)
@@ -119,7 +225,14 @@ def create_provider_profile(
             detail="Invalid service category selected.",
         )
 
+    provider_code = generate_unique_provider_code(
+        db=db,
+        state=payload.state,
+        city=payload.city,
+        category_slug=category.slug,
+    )
     provider = ServiceProvider(
+        provider_code=provider_code,
         user_id=current_user.id,
         category_id=payload.category_id,
         business_name=payload.business_name.strip(),
@@ -132,6 +245,7 @@ def create_provider_profile(
         locality=payload.locality.strip(),
         city=payload.city.strip(),
         district=payload.district.strip(),
+        state=payload.state.strip().upper(),
         pincode=payload.pincode.strip(),
         latitude=payload.latitude,
         longitude=payload.longitude,

@@ -24,6 +24,19 @@ class UserRegister(BaseModel):
             raise ValueError("Enter a valid email address")
         return cleaned
 
+    @field_validator("password")
+    @classmethod
+    def validate_password_complexity(cls, v: str) -> str:
+        if not re.search(r"[A-Z]", v):
+            raise ValueError("Password must include at least one uppercase letter")
+        if not re.search(r"[a-z]", v):
+            raise ValueError("Password must include at least one lowercase letter")
+        if not re.search(r"\d", v):
+            raise ValueError("Password must include at least one number")
+        if not re.search(r"[^A-Za-z0-9]", v):
+            raise ValueError("Password must include at least one special character")
+        return v
+
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
@@ -60,5 +73,10 @@ class UserResponse(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     user: UserResponse
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str

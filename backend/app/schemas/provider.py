@@ -19,6 +19,7 @@ class ProviderBase(BaseModel):
     locality: str = Field(..., min_length=2, max_length=120)
     city: str = Field(..., min_length=2, max_length=100)
     district: str = Field(..., min_length=2, max_length=100)
+    state: str = Field(default="MP", min_length=2, max_length=50)
     pincode: str = Field(..., min_length=6, max_length=6)
     latitude: float = Field(..., ge=-90.0, le=90.0)
     longitude: float = Field(..., ge=-180.0, le=180.0)
@@ -93,6 +94,7 @@ class ProviderAvailabilityUpdate(BaseModel):
 
 class ProviderResponse(BaseModel):
     id: int
+    provider_code: Optional[str] = None
     user_id: int
     owner_name: Optional[str] = None
     category_id: int
@@ -102,11 +104,13 @@ class ProviderResponse(BaseModel):
     experience_years: int
     visiting_charge: float
     phone: str
+    phone_masked: bool = False
     email: Optional[str] = None
     address: str
     locality: str
     city: str
     district: str
+    state: str = "MP"
     pincode: str
     latitude: float
     longitude: float
@@ -114,6 +118,8 @@ class ProviderResponse(BaseModel):
     profile_image_url: Optional[str] = None
     availability: AvailabilityStatus
     verification_status: VerificationStatus
+    verified_at: Optional[datetime] = None
+    verification_expires_at: Optional[datetime] = None
     avg_rating: float
     review_count: int
     weighted_score: float

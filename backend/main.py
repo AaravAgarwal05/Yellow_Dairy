@@ -7,6 +7,7 @@ from app.api.routes import (
     admin,
     auth,
     categories,
+    meta,
     provider_dashboard,
     providers,
     reviews,
@@ -55,6 +56,7 @@ def health_check():
 
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(categories.router, prefix=settings.API_V1_PREFIX)
+app.include_router(meta.router, prefix=settings.API_V1_PREFIX)
 app.include_router(providers.router, prefix=settings.API_V1_PREFIX)
 app.include_router(reviews.router, prefix=settings.API_V1_PREFIX)
 app.include_router(provider_dashboard.router, prefix=settings.API_V1_PREFIX)

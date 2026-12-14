@@ -2,11 +2,13 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
+import { ThemeProvider } from "./contexts/ThemeContext";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { DashboardLayout } from "./layouts/DashboardLayout";
 import { ProtectedRoute } from "./components/common/ProtectedRoute";
 
 import { HomePage } from "./pages/HomePage";
+import { CategoriesPage } from "./pages/CategoriesPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { ProviderDetailsPage } from "./pages/ProviderDetailsPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -22,6 +24,8 @@ import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
 import { AdminProvidersPage } from "./pages/admin/AdminProvidersPage";
 import { AdminVerificationsPage } from "./pages/admin/AdminVerificationsPage";
 import { AdminReviewsPage } from "./pages/admin/AdminReviewsPage";
+import { AdminCategoriesPage } from "./pages/admin/AdminCategoriesPage";
+import { AdminAuditLogsPage } from "./pages/admin/AdminAuditLogsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,13 +40,15 @@ const queryClient = new QueryClient({
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
           <Toaster position="top-right" richColors closeButton />
           <Routes>
             {/* Public Routes */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
+              <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               <Route path="/providers/:id" element={<ProviderDetailsPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -83,7 +89,7 @@ export function App() {
             {/* Admin Routes */}
             <Route
               element={
-                <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}>
                   <DashboardLayout />
                 </ProtectedRoute>
               }
@@ -92,13 +98,16 @@ export function App() {
               <Route path="/admin/providers" element={<AdminProvidersPage />} />
               <Route path="/admin/verifications" element={<AdminVerificationsPage />} />
               <Route path="/admin/reviews" element={<AdminReviewsPage />} />
+              <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+              <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
             </Route>
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </AuthProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

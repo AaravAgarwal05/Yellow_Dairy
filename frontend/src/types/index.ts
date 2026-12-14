@@ -1,10 +1,11 @@
-export type UserRole = "CITIZEN" | "PROVIDER" | "ADMIN";
+export type UserRole = "CITIZEN" | "PROVIDER" | "ADMIN" | "SUPER_ADMIN";
 export type AvailabilityStatus = "AVAILABLE" | "BUSY" | "ON_LEAVE";
 export type VerificationStatus =
   | "UNVERIFIED"
   | "PENDING_VERIFICATION"
   | "VERIFIED"
-  | "REJECTED";
+  | "REJECTED"
+  | "REVOKED";
 
 export interface User {
   id: number;
@@ -18,8 +19,31 @@ export interface User {
 
 export interface AuthResponse {
   access_token: string;
+  refresh_token?: string | null;
   token_type: string;
   user: User;
+}
+
+export interface MPDistrict {
+  id: number;
+  name: string;
+  division: string;
+  center_lat: number;
+  center_lon: number;
+}
+
+export interface IndiaState {
+  code: string;
+  name: string;
+}
+
+export interface IndiaCity {
+  name: string;
+  code: string;
+  state_code: string;
+  state_name: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface Category {
@@ -34,6 +58,7 @@ export interface Category {
 
 export interface Provider {
   id: number;
+  provider_code?: string | null;
   user_id: number;
   owner_name?: string | null;
   category_id: number;
@@ -43,11 +68,13 @@ export interface Provider {
   experience_years: number;
   visiting_charge: number;
   phone: string;
+  phone_masked?: boolean;
   email?: string | null;
   address: string;
   locality: string;
   city: string;
   district: string;
+  state?: string;
   pincode: string;
   latitude: number;
   longitude: number;
@@ -55,6 +82,8 @@ export interface Provider {
   profile_image_url?: string | null;
   availability: AvailabilityStatus;
   verification_status: VerificationStatus;
+  verified_at?: string | null;
+  verification_expires_at?: string | null;
   avg_rating: number;
   review_count: number;
   weighted_score: number;
@@ -87,6 +116,9 @@ export interface Review {
   citizen_name: string;
   rating: number;
   comment: string;
+  tags?: string | null;
+  provider_reply?: string | null;
+  replied_at?: string | null;
   is_flagged: boolean;
   is_deleted: boolean;
   created_at: string;
@@ -108,6 +140,10 @@ export interface VerificationRequest {
   description: string;
   reference_number?: string | null;
   additional_info?: string | null;
+  id_proof_type?: string | null;
+  id_proof_url?: string | null;
+  address_proof_url?: string | null;
+  certificate_url?: string | null;
   status: VerificationStatus;
   admin_remarks?: string | null;
   reviewed_by?: number | null;
@@ -131,4 +167,14 @@ export interface AdminStats {
   providers_by_city: ChartItem[];
   verification_distribution: ChartItem[];
   rating_distribution: ChartItem[];
+}
+
+export interface AuditLogItem {
+  id: number;
+  actor_id?: number | null;
+  action: string;
+  target_entity: string;
+  target_id?: number | null;
+  details?: string | null;
+  created_at: string;
 }

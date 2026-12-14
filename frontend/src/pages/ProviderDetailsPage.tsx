@@ -7,7 +7,10 @@ import {
   Briefcase,
   Clock,
   Edit2,
+  Flag,
+  Lock,
   MapPin,
+  Maximize2,
   MessageCircle,
   Phone,
   Star,
@@ -28,48 +31,63 @@ import {
   VerificationBadge,
 } from "../components/common/UI";
 import { ProviderMap } from "../components/maps/ProviderMap";
+import { ImmersiveProviderMapModal } from "../components/maps/ImmersiveProviderMapModal";
 
 export function ProviderDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const providerId = Number(id);
+  const providerRef = id || "";
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [editingReviewId, setEditingReviewId] = useState<number | null>(null);
   const [editRating, setEditRating] = useState(5);
   const [editComment, setEditComment] = useState("");
+  const [mapFullscreen, setMapFullscreen] = useState(false);
+
+  const REVIEW_TAGS = ["Punctual", "Fair Pricing", "Quality Work", "Polite", "Clean Execution"];
 
   const {
     data: provider,
     isLoading,
     isError,
   } = useQuery({
-    queryKey: ["provider", providerId],
-    queryFn: () => providersApi.getById(providerId),
-    enabled: Number.isFinite(providerId),
+    queryKey: ["provider", providerRef],
+    queryFn: () => providersApi.getById(providerRef),
+    enabled: Boolean(providerRef),
   });
 
   const { data: reviews, isLoading: loadingReviews } = useQuery({
-    queryKey: ["provider-reviews", providerId],
-    queryFn: () => reviewsApi.listForProvider(providerId),
-    enabled: Number.isFinite(providerId),
+    queryKey: ["provider-reviews", providerRef],
+    queryFn: () => reviewsApi.listForProvider(providerRef),
+    enabled: Boolean(providerRef),
   });
 
   const createReviewMutation = useMutation({
-    mutationFn: (payload: { rating: number; comment: string }) =>
-      reviewsApi.create(providerId, payload),
+    mutationFn: (payload: { rating: number; comment: string; tags?: string }) =>
+      reviewsApi.create(providerRef, payload),
     onSuccess: () => {
       toast.success("Thank you! Your review has been published.");
       setComment("");
+      setSelectedTags([]);
       setRating(5);
-      queryClient.invalidateQueries({ queryKey: ["provider", providerId] });
-      queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerId] });
+      queryClient.invalidateQueries({ queryKey: ["provider", providerRef] });
+      queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerRef] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, "Could not submit review."));
     },
+  });
+
+  const flagReviewMutation = useMutation({
+    mutationFn: (reviewId: number) => reviewsApi.flag(reviewId),
+    onSuccess: () => {
+      toast.success("Review flagged for admin moderation.");
+      queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerRef] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "Could not flag review.")),
   });
 
   const updateReviewMutation = useMutation({
@@ -83,8 +101,8 @@ export function ProviderDetailsPage() {
     onSuccess: () => {
       toast.success("Your review has been updated.");
       setEditingReviewId(null);
-      queryClient.invalidateQueries({ queryKey: ["provider", providerId] });
-      queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerId] });
+      queryClient.invalidateQueries({ queryKey: ["provider", providerRef] });
+      queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerRef] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, "Could not update review."));
@@ -126,14 +144,18 @@ export function ProviderDetailsPage() {
       toast.error("Please write at least 3 characters for your review.");
       return;
     }
-    createReviewMutation.mutate({ rating, comment: comment.trim() });
+    createReviewMutation.mutate({
+      rating,
+      comment: comment.trim(),
+      tags: selectedTags.length > 0 ? selectedTags.join(", ") : undefined,
+    });
   };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <Link
         to="/explore"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-charcoal"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted dark:text-gray-400 hover:text-charcoal dark:hover:text-white"
       >
         <ArrowLeft className="w-4 h-4" />
         Back to Explore Services
@@ -156,14 +178,19 @@ export function ProviderDetailsPage() {
             )}
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-charcoal dark:text-white">
                   {provider.business_name}
                 </h1>
+                {provider.provider_code && (
+                  <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-gray-100 dark:bg-white/10 text-charcoal dark:text-primary border border-gray-200 dark:border-white/15">
+                    {provider.provider_code}
+                  </span>
+                )}
                 <VerificationBadge status={provider.verification_status} />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-sm text-muted mt-2">
-                <span className="inline-flex items-center gap-1.5 font-medium text-charcoal">
+              <div className="flex flex-wrap items-center gap-3 text-sm text-muted dark:text-gray-400 mt-2">
+                <span className="inline-flex items-center gap-1.5 font-medium text-charcoal dark:text-gray-200">
                   <CategoryIcon name={provider.category?.icon_name} className="w-4 h-4" />
                   {provider.category?.name}
                 </span>
@@ -187,58 +214,69 @@ export function ProviderDetailsPage() {
           </div>
 
           {/* Contact & Charge Box */}
-          <div className="bg-cream rounded-xl p-4 border border-gray-200 min-w-[240px] space-y-3">
+          <div className="bg-cream dark:bg-white/5 rounded-xl p-4 border border-gray-200 dark:border-white/10 min-w-[240px] space-y-3">
             <div>
-              <span className="text-xs text-muted uppercase tracking-wider font-semibold">
+              <span className="text-xs text-muted dark:text-gray-400 uppercase tracking-wider font-semibold">
                 Visiting Charge
               </span>
-              <p className="text-2xl font-extrabold text-charcoal">
+              <p className="text-2xl font-extrabold text-charcoal dark:text-white">
                 {formatINR(provider.visiting_charge)}
               </p>
             </div>
             <div className="flex flex-col gap-2">
-              <a href={`tel:+91${provider.phone}`} className="w-full">
-                <Button variant="primary" className="w-full">
-                  <Phone className="w-4 h-4" />
-                  Call {provider.phone}
-                </Button>
-              </a>
-              <a
-                href={formatWhatsAppUrl(provider.phone, provider.business_name)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full"
-              >
-                <Button variant="success" className="w-full">
-                  <MessageCircle className="w-4 h-4" />
-                  WhatsApp Provider
-                </Button>
-              </a>
+              {provider.phone_masked ? (
+                <Link to="/login" className="w-full">
+                  <Button variant="primary" className="w-full">
+                    <Lock className="w-4 h-4" />
+                    {provider.phone} (Login to Reveal)
+                  </Button>
+                </Link>
+              ) : (
+                <>
+                  <a href={`tel:+91${provider.phone}`} className="w-full">
+                    <Button variant="primary" className="w-full">
+                      <Phone className="w-4 h-4" />
+                      Call {provider.phone}
+                    </Button>
+                  </a>
+                  <a
+                    href={formatWhatsAppUrl(provider.phone, provider.business_name)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full"
+                  >
+                    <Button variant="success" className="w-full">
+                      <MessageCircle className="w-4 h-4" />
+                      WhatsApp Provider
+                    </Button>
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* About & Details */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 pt-6 border-t border-gray-100">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 pt-6 border-t border-gray-100 dark:border-white/10">
           <div className="md:col-span-2 space-y-3">
-            <h2 className="text-lg font-bold text-charcoal">About Service</h2>
-            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+            <h2 className="text-lg font-bold text-charcoal dark:text-white">About Service</h2>
+            <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">
               {provider.description}
             </p>
           </div>
 
           <div className="space-y-3 text-sm">
-            <h2 className="text-lg font-bold text-charcoal">Location & Hours</h2>
-            <div className="flex items-start gap-2.5 text-gray-700">
+            <h2 className="text-lg font-bold text-charcoal dark:text-white">Location & Hours</h2>
+            <div className="flex items-start gap-2.5 text-gray-700 dark:text-gray-300">
               <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-charcoal">{provider.address}</p>
-                <p className="text-xs text-muted">
+                <p className="font-medium text-charcoal dark:text-gray-100">{provider.address}</p>
+                <p className="text-xs text-muted dark:text-gray-400">
                   {provider.locality}, {provider.city}, {provider.district} - {provider.pincode}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 text-gray-700">
+            <div className="flex items-center gap-2.5 text-gray-700 dark:text-gray-300">
               <Clock className="w-4 h-4 text-primary shrink-0" />
               <span>{provider.working_hours}</span>
             </div>
@@ -250,8 +288,21 @@ export function ProviderDetailsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Map */}
         <div className="lg:col-span-5">
-          <Card className="p-4">
-            <h2 className="text-base font-bold text-charcoal mb-3">Service Location Map</h2>
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-charcoal dark:text-white">
+                Service Location Map
+              </h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMapFullscreen(true)}
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-primary" />
+                Enlarge Map & ETA
+              </Button>
+            </div>
             <ProviderMap
               providers={[provider]}
               center={[provider.latitude, provider.longitude]}
@@ -265,7 +316,7 @@ export function ProviderDetailsPage() {
         <div className="lg:col-span-7 space-y-4">
           <Card className="p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-charcoal">
+              <h2 className="text-lg font-bold text-charcoal dark:text-white">
                 Customer Reviews ({provider.review_count})
               </h2>
               <StarRating rating={provider.avg_rating} />
@@ -275,9 +326,9 @@ export function ProviderDetailsPage() {
             {canWriteReview && (
               <form
                 onSubmit={handleSubmitReview}
-                className="mb-6 p-4 rounded-xl bg-cream border border-gray-200 space-y-3"
+                className="mb-6 p-4 rounded-xl bg-cream dark:bg-white/5 border border-gray-200 dark:border-white/10 space-y-3"
               >
-                <h3 className="text-sm font-bold text-charcoal">Write a Review</h3>
+                <h3 className="text-sm font-bold text-charcoal dark:text-white">Write a Review</h3>
                 <div className="flex items-center gap-1.5">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
@@ -296,7 +347,7 @@ export function ProviderDetailsPage() {
                       />
                     </button>
                   ))}
-                  <span className="text-xs font-semibold text-charcoal ml-2">
+                  <span className="text-xs font-semibold text-charcoal dark:text-gray-200 ml-2">
                     {rating} / 5
                   </span>
                 </div>
@@ -307,8 +358,31 @@ export function ProviderDetailsPage() {
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Share your experience with this service provider (max 500 characters)..."
                 />
+                <div className="flex flex-wrap gap-1.5">
+                  {REVIEW_TAGS.map((tag) => {
+                    const active = selectedTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setSelectedTags((prev) =>
+                            active ? prev.filter((t) => t !== tag) : [...prev, tag]
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+                          active
+                            ? "bg-primary text-charcoal border-primary"
+                            : "bg-white dark:bg-[#1c1d21] text-muted dark:text-gray-300 border-gray-200 dark:border-white/15"
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted">{comment.length}/500</span>
+                  <span className="text-xs text-muted dark:text-gray-400">{comment.length}/500</span>
                   <Button
                     type="submit"
                     variant="primary"
@@ -322,8 +396,8 @@ export function ProviderDetailsPage() {
             )}
 
             {!user && (
-              <div className="mb-5 p-3.5 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-between gap-3">
-                <p className="text-xs text-charcoal font-medium">
+              <div className="mb-5 p-3.5 rounded-lg bg-primary/10 dark:bg-primary/15 border border-primary/30 flex items-center justify-between gap-3">
+                <p className="text-xs text-charcoal dark:text-gray-100 font-medium">
                   Want to rate this service provider? Sign in with a Citizen account.
                 </p>
                 <Link to="/login">
@@ -341,7 +415,7 @@ export function ProviderDetailsPage() {
                 <Skeleton className="h-20" />
               </div>
             ) : !reviews || reviews.length === 0 ? (
-              <p className="text-sm text-muted py-6 text-center">
+              <p className="text-sm text-muted dark:text-gray-400 py-6 text-center">
                 No reviews yet. Be the first citizen to share feedback!
               </p>
             ) : (
@@ -353,14 +427,14 @@ export function ProviderDetailsPage() {
                   return (
                     <div
                       key={rev.id}
-                      className="p-4 rounded-xl border border-gray-100 bg-gray-50/50 space-y-2"
+                      className="p-4 rounded-xl border border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/5 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <span className="text-sm font-bold text-charcoal">
+                          <span className="text-sm font-bold text-charcoal dark:text-white">
                             {rev.citizen_name}
                           </span>
-                          <span className="text-xs text-muted ml-2">
+                          <span className="text-xs text-muted dark:text-gray-400 ml-2">
                             {formatDate(rev.created_at)}
                           </span>
                         </div>
@@ -374,10 +448,20 @@ export function ProviderDetailsPage() {
                                 setEditRating(rev.rating);
                                 setEditComment(rev.comment);
                               }}
-                              className="text-xs text-muted hover:text-charcoal inline-flex items-center gap-1 ml-1"
+                              className="text-xs text-muted hover:text-charcoal dark:hover:text-white inline-flex items-center gap-1 ml-1"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                               Edit
+                            </button>
+                          )}
+                          {user && !isOwner && !rev.is_flagged && (
+                            <button
+                              type="button"
+                              onClick={() => flagReviewMutation.mutate(rev.id)}
+                              title="Flag inappropriate review"
+                              className="text-xs text-muted hover:text-danger inline-flex items-center gap-1 ml-1"
+                            >
+                              <Flag className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -437,9 +521,31 @@ export function ProviderDetailsPage() {
                           </div>
                         </div>
                       ) : (
-                        <p className="text-sm text-gray-700 leading-relaxed">
-                          {rev.comment}
-                        </p>
+                        <>
+                          {rev.tags && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {rev.tags.split(",").map((t) => (
+                                <span
+                                  key={t.trim()}
+                                  className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/15 text-charcoal dark:text-primary"
+                                >
+                                  {t.trim()}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                            {rev.comment}
+                          </p>
+                          {rev.provider_reply && (
+                            <div className="mt-2 pl-3 border-l-2 border-primary text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-[#1c1d21] p-2.5 rounded-r-lg">
+                              <span className="font-bold text-charcoal dark:text-primary block mb-0.5">
+                                Provider Reply:
+                              </span>
+                              {rev.provider_reply}
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   );
@@ -449,6 +555,12 @@ export function ProviderDetailsPage() {
           </Card>
         </div>
       </div>
+
+      <ImmersiveProviderMapModal
+        open={mapFullscreen}
+        provider={provider}
+        onClose={() => setMapFullscreen(false)}
+      />
     </div>
   );
 }

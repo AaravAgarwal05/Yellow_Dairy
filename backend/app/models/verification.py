@@ -20,6 +20,10 @@ class VerificationRequest(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     reference_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     additional_info: Mapped[str | None] = mapped_column(Text, nullable=True)
+    id_proof_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    id_proof_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    address_proof_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    certificate_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[VerificationStatus] = mapped_column(
         Enum(VerificationStatus, native_enum=False),
         default=VerificationStatus.PENDING_VERIFICATION,

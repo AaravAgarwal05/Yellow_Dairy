@@ -16,7 +16,13 @@ const registerSchema = z.object({
   phone: z
     .string()
     .regex(/^(?:\+91[\-\s]?)?[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .regex(/[A-Z]/, "Must include at least one uppercase letter")
+    .regex(/[a-z]/, "Must include at least one lowercase letter")
+    .regex(/\d/, "Must include at least one number")
+    .regex(/[^A-Za-z0-9]/, "Must include at least one special character"),
   role: z.enum(["CITIZEN", "PROVIDER"]),
 });
 
@@ -69,10 +75,10 @@ export function RegisterPage() {
           <div className="w-12 h-12 rounded-xl bg-primary text-charcoal flex items-center justify-center mx-auto shadow-sm">
             <BookOpen className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-charcoal mt-4">
+          <h1 className="text-2xl font-extrabold text-charcoal dark:text-white mt-4">
             Create your Yellow Diary account
           </h1>
-          <p className="text-sm text-muted mt-1">
+          <p className="text-sm text-muted dark:text-gray-400 mt-1">
             Join as a citizen or register your local service business
           </p>
         </div>
@@ -116,7 +122,7 @@ export function RegisterPage() {
               <label className="block text-sm font-medium text-charcoal mb-1">
                 Full Name
               </label>
-              <Input placeholder="e.g. Aarav Mishra" {...register("full_name")} />
+              <Input placeholder="e.g. Aarav Agarwal" {...register("full_name")} />
               {errors.full_name && (
                 <p className="text-xs text-danger mt-1">{errors.full_name.message}</p>
               )}
@@ -168,9 +174,9 @@ export function RegisterPage() {
             </Button>
           </form>
 
-          <p className="text-center text-sm text-muted mt-6">
+          <p className="text-center text-sm text-muted dark:text-gray-400 mt-6">
             Already have an account?{" "}
-            <Link to="/login" className="font-semibold text-charcoal hover:underline">
+            <Link to="/login" className="font-semibold text-charcoal dark:text-primary hover:underline">
               Sign in
             </Link>
           </p>

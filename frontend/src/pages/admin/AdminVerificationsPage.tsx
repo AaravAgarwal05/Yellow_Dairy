@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, ShieldCheck, XCircle } from "lucide-react";
 import { adminApi } from "../../services/endpoints";
 import { getApiErrorMessage } from "../../services/api";
 import type { VerificationRequest, VerificationStatus } from "../../types";
@@ -23,8 +23,13 @@ export function AdminVerificationsPage() {
   const [remarksMap, setRemarksMap] = useState<Record<number, string>>({});
   const [confirmTarget, setConfirmTarget] = useState<{
     req: VerificationRequest;
-    decision: "VERIFIED" | "REJECTED";
+    decision: "VERIFIED" | "REJECTED" | "REVOKED";
   } | null>(null);
+
+  const apiOrigin = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1").replace(
+    /\/api\/v1\/?$/,
+    ""
+  );
 
   const { data: requests, isLoading } = useQuery({
     queryKey: ["admin-verifications", statusFilter],
@@ -41,13 +46,15 @@ export function AdminVerificationsPage() {
       remarks,
     }: {
       id: number;
-      status: "VERIFIED" | "REJECTED";
+      status: "VERIFIED" | "REJECTED" | "REVOKED";
       remarks?: string;
     }) => adminApi.decideVerification(id, { status, admin_remarks: remarks }),
     onSuccess: (_, vars) => {
       toast.success(
         vars.status === "VERIFIED"
           ? "Provider verified successfully!"
+          : vars.status === "REVOKED"
+          ? "Verified badge revoked."
           : "Verification request rejected."
       );
       setConfirmTarget(null);
@@ -63,24 +70,39 @@ export function AdminVerificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-charcoal">
+          <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">
             Verification Requests
           </h1>
-          <p className="text-sm text-muted mt-0.5">
+          <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
             Review and approve or reject provider verification requests.
           </p>
         </div>
-        <div className="w-52">
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter verification status"
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              const res = await adminApi.runExpiryCheck();
+              toast.success(`Expiry check complete: ${res.expired_count} badge(s) expired.`);
+              queryClient.invalidateQueries({ queryKey: ["admin-verifications"] });
+            }}
           >
-            <option value="PENDING_VERIFICATION">Pending Review</option>
-            <option value="VERIFIED">Verified</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="">All Requests</option>
-          </Select>
+            Run Expiry Check
+          </Button>
+          <div className="w-52">
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter verification status"
+            >
+              <option value="PENDING_VERIFICATION">Pending Review</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="REVOKED">Revoked</option>
+              <option value="">All Requests</option>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -102,12 +124,12 @@ export function AdminVerificationsPage() {
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-base font-bold text-charcoal">
+                    <h3 className="text-base font-bold text-charcoal dark:text-white">
                       {req.provider_name}
                     </h3>
                     <VerificationBadge status={req.status} />
                   </div>
-                  <p className="text-xs text-muted mt-1">
+                  <p className="text-xs text-muted dark:text-gray-400 mt-1">
                     {req.category_name} • {req.city} • Submitted{" "}
                     {formatDate(req.submitted_at)}
                   </p>
@@ -119,22 +141,91 @@ export function AdminVerificationsPage() {
                 )}
               </div>
 
-              <div className="p-3 rounded-lg bg-cream text-sm text-gray-700 space-y-1">
+              <div className="p-3 rounded-lg bg-cream dark:bg-white/5 text-sm text-gray-700 dark:text-gray-300 space-y-1.5">
                 <p>{req.description}</p>
+                {req.id_proof_type && (
+                  <p className="text-xs text-muted dark:text-gray-400">
+                    ID Type: <strong>{req.id_proof_type}</strong>
+                  </p>
+                )}
+                {(req.id_proof_url || req.address_proof_url || req.certificate_url) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {req.id_proof_url && (
+                      <a
+                        href={`${apiOrigin}${req.id_proof_url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white dark:bg-[#1c1d21] border border-gray-200 dark:border-white/15 text-xs font-medium hover:border-primary"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-primary" />
+                        View Photo ID
+                      </a>
+                    )}
+                    {req.address_proof_url && (
+                      <a
+                        href={`${apiOrigin}${req.address_proof_url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white dark:bg-[#1c1d21] border border-gray-200 dark:border-white/15 text-xs font-medium hover:border-primary"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-primary" />
+                        View Address Proof
+                      </a>
+                    )}
+                    {req.certificate_url && (
+                      <a
+                        href={`${apiOrigin}${req.certificate_url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white dark:bg-[#1c1d21] border border-gray-200 dark:border-white/15 text-xs font-medium hover:border-primary"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-primary" />
+                        View Certificate
+                      </a>
+                    )}
+                  </div>
+                )}
                 {req.additional_info && (
-                  <p className="text-xs text-muted">Note: {req.additional_info}</p>
+                  <p className="text-xs text-muted dark:text-gray-400">Note: {req.additional_info}</p>
                 )}
                 {req.admin_remarks && (
-                  <p className="text-xs font-medium text-charcoal pt-1">
+                  <p className="text-xs font-medium text-charcoal dark:text-white pt-1">
                     Admin Remarks: {req.admin_remarks}
                   </p>
                 )}
               </div>
 
-              {req.status === "PENDING_VERIFICATION" && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-gray-100">
+              {req.status === "VERIFIED" && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
                   <Input
-                    placeholder="Optional admin remarks..."
+                    placeholder="Reason for revoking badge (required)..."
+                    value={remarksMap[req.id] || ""}
+                    onChange={(e) =>
+                      setRemarksMap((prev) => ({ ...prev, [req.id]: e.target.value }))
+                    }
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => {
+                      if (!remarksMap[req.id]?.trim()) {
+                        toast.error("Please enter a reason before revoking.");
+                        return;
+                      }
+                      setConfirmTarget({ req, decision: "REVOKED" });
+                    }}
+                  >
+                    <XCircle className="w-4 h-4" />
+                    Revoke Badge
+                  </Button>
+                </div>
+              )}
+
+              {req.status === "PENDING_VERIFICATION" && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
+                  <Input
+                    placeholder="Admin remarks (required for rejection)..."
                     value={remarksMap[req.id] || ""}
                     onChange={(e) =>
                       setRemarksMap((prev) => ({ ...prev, [req.id]: e.target.value }))
@@ -155,9 +246,13 @@ export function AdminVerificationsPage() {
                     <Button
                       variant="danger"
                       size="sm"
-                      onClick={() =>
-                        setConfirmTarget({ req, decision: "REJECTED" })
-                      }
+                      onClick={() => {
+                        if (!remarksMap[req.id]?.trim()) {
+                          toast.error("Please enter a rejection reason.");
+                          return;
+                        }
+                        setConfirmTarget({ req, decision: "REJECTED" });
+                      }}
                     >
                       <XCircle className="w-4 h-4" />
                       Reject

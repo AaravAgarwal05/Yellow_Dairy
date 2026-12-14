@@ -9,8 +9,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
-import { categoriesApi, providersApi } from "../services/endpoints";
-import { MP_CITIES } from "../utils/constants";
+import { categoriesApi, metaApi, providersApi } from "../services/endpoints";
 import { Button, Card, CategoryIcon, Input, Select, Skeleton } from "../components/common/UI";
 import { ProviderCard } from "../components/providers/ProviderCard";
 
@@ -18,11 +17,23 @@ export function HomePage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
 
   const { data: categories, isLoading: loadingCategories } = useQuery({
     queryKey: ["categories"],
     queryFn: categoriesApi.list,
+  });
+
+  const { data: states } = useQuery({
+    queryKey: ["india-states"],
+    queryFn: metaApi.states,
+  });
+
+  const { data: cities } = useQuery({
+    queryKey: ["india-cities", selectedState],
+    queryFn: () => metaApi.cities(selectedState),
+    enabled: Boolean(selectedState),
   });
 
   const { data: featuredProviders, isLoading: loadingFeatured } = useQuery({
@@ -35,6 +46,7 @@ export function HomePage() {
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (selectedCategory) params.set("category_id", selectedCategory);
+    if (selectedState) params.set("state", selectedState);
     if (selectedCity) params.set("city", selectedCity);
     navigate(`/explore?${params.toString()}`);
   };
@@ -47,7 +59,7 @@ export function HomePage() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary text-xs font-semibold mb-5">
               <MapPin className="w-3.5 h-3.5" />
-              Serving Bhopal, Indore, Jabalpur, Gwalior, Ujjain & Sagar
+              Serving All Indian States & Major Cities
             </span>
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
               Find Trusted Local Services{" "}
@@ -61,19 +73,19 @@ export function HomePage() {
           {/* Search Bar */}
           <form
             onSubmit={handleSearch}
-            className="mt-8 bg-white rounded-2xl p-3 shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3"
+            className="mt-8 bg-white dark:bg-[#1c1d21] rounded-2xl p-3 shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3"
           >
-            <div className="md:col-span-5 relative flex items-center">
+            <div className="md:col-span-4 relative flex items-center">
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search electrician, plumber, business name..."
+                placeholder="Search electrician, plumber, business..."
                 className="pl-10 border-gray-200 h-11"
               />
             </div>
 
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <Select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
@@ -91,17 +103,40 @@ export function HomePage() {
 
             <div className="md:col-span-2">
               <Select
-                value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
+                value={selectedState}
+                onChange={(e) => {
+                  setSelectedState(e.target.value);
+                  setSelectedCity("");
+                }}
                 className="h-11 border-gray-200"
-                aria-label="City"
+                aria-label="State"
               >
-                <option value="">All Cities</option>
-                {MP_CITIES.map((city) => (
-                  <option key={city.name} value={city.name}>
-                    {city.name}
+                <option value="">Select State</option>
+                {states?.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
                   </option>
                 ))}
+              </Select>
+            </div>
+
+            <div className="md:col-span-2">
+              <Select
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
+                disabled={!selectedState}
+                className="h-11 border-gray-200 disabled:opacity-60"
+                aria-label="City"
+              >
+                <option value="">
+                  {selectedState ? "All Cities in State" : "Select State First"}
+                </option>
+                {selectedState &&
+                  cities?.map((city) => (
+                    <option key={`${city.state_code}-${city.name}`} value={city.name}>
+                      {city.name}
+                    </option>
+                  ))}
               </Select>
             </div>
 
@@ -118,14 +153,14 @@ export function HomePage() {
       <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="flex items-end justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-charcoal">Popular Service Categories</h2>
-            <p className="text-sm text-muted mt-1">
+            <h2 className="text-2xl font-bold text-charcoal dark:text-white">Popular Service Categories</h2>
+            <p className="text-sm text-muted dark:text-gray-400 mt-1">
               Browse skilled local professionals by category across Madhya Pradesh.
             </p>
           </div>
           <Link
             to="/explore"
-            className="text-sm font-semibold text-charcoal hover:text-primary inline-flex items-center gap-1"
+            className="text-sm font-semibold text-charcoal dark:text-primary hover:text-primary inline-flex items-center gap-1"
           >
             View all <ArrowRight className="w-4 h-4" />
           </Link>
@@ -143,14 +178,14 @@ export function HomePage() {
               <Link
                 key={cat.id}
                 to={`/explore?category_id=${cat.id}`}
-                className="group bg-white rounded-xl border border-gray-200/80 p-4 hover:border-primary hover:shadow-md transition-all flex flex-col items-start justify-between gap-3"
+                className="group bg-white dark:bg-[#1c1d21] rounded-xl border border-gray-200/80 dark:border-white/10 p-4 hover:border-primary hover:shadow-md transition-all flex flex-col items-start justify-between gap-3"
               >
-                <div className="w-10 h-10 rounded-lg bg-primary/15 text-charcoal flex items-center justify-center group-hover:bg-primary transition-colors">
+                <div className="w-10 h-10 rounded-lg bg-primary/15 text-charcoal dark:text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-charcoal transition-colors">
                   <CategoryIcon name={cat.icon_name} className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm text-charcoal">{cat.name}</h3>
-                  <p className="text-xs text-muted mt-0.5">
+                  <h3 className="font-semibold text-sm text-charcoal dark:text-white">{cat.name}</h3>
+                  <p className="text-xs text-muted dark:text-gray-400 mt-0.5">
                     {cat.provider_count} {cat.provider_count === 1 ? "provider" : "providers"}
                   </p>
                 </div>
@@ -161,18 +196,18 @@ export function HomePage() {
       </section>
 
       {/* Featured Providers */}
-      <section className="bg-white border-y border-gray-200/80 py-14">
+      <section className="bg-white dark:bg-[#17181c] border-y border-gray-200/80 dark:border-white/10 py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between gap-4 mb-8">
             <div>
-              <h2 className="text-2xl font-bold text-charcoal">Featured Verified Providers</h2>
-              <p className="text-sm text-muted mt-1">
+              <h2 className="text-2xl font-bold text-charcoal dark:text-white">Featured Verified Providers</h2>
+              <p className="text-sm text-muted dark:text-gray-400 mt-1">
                 Top-rated local professionals from our directory.
               </p>
             </div>
             <Link
               to="/explore?verified_only=true"
-              className="text-sm font-semibold text-charcoal hover:text-primary inline-flex items-center gap-1"
+              className="text-sm font-semibold text-charcoal dark:text-primary hover:text-primary inline-flex items-center gap-1"
             >
               Explore verified <ArrowRight className="w-4 h-4" />
             </Link>
@@ -197,8 +232,8 @@ export function HomePage() {
       {/* Why Yellow Diary? */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <h2 className="text-2xl font-bold text-charcoal">Why Yellow Diary?</h2>
-          <p className="text-sm text-muted mt-2">
+          <h2 className="text-2xl font-bold text-charcoal dark:text-white">Why Yellow Diary?</h2>
+          <p className="text-sm text-muted dark:text-gray-400 mt-2">
             Built to make finding reliable neighbourhood technicians simple, transparent, and fast.
           </p>
         </div>
@@ -229,11 +264,11 @@ export function HomePage() {
             const Icon = item.icon;
             return (
               <Card key={item.title} className="p-6">
-                <div className="w-11 h-11 rounded-xl bg-primary/20 text-charcoal flex items-center justify-center mb-4">
+                <div className="w-11 h-11 rounded-xl bg-primary/20 text-charcoal dark:text-primary flex items-center justify-center mb-4">
                   <Icon className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-charcoal text-base">{item.title}</h3>
-                <p className="text-sm text-muted mt-1.5 leading-relaxed">{item.desc}</p>
+                <h3 className="font-bold text-charcoal dark:text-white text-base">{item.title}</h3>
+                <p className="text-sm text-muted dark:text-gray-400 mt-1.5 leading-relaxed">{item.desc}</p>
               </Card>
             );
           })}

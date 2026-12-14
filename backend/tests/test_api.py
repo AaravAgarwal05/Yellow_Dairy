@@ -66,11 +66,19 @@ def test_provider_listing_and_filters(client):
     assert by_cat.status_code == 200
     assert all(p["category_id"] == elec["id"] for p in by_cat.json()["items"])
 
-    # Provider details
-    first_id = data["items"][0]["id"]
+    # Provider details (by id and by structured provider_code)
+    first_item = data["items"][0]
+    first_id = first_item["id"]
+    first_code = first_item["provider_code"]
+    assert first_code and first_code.startswith("MP-")
+
     detail = client.get(f"/api/v1/providers/{first_id}")
     assert detail.status_code == 200
     assert detail.json()["id"] == first_id
+
+    detail_by_code = client.get(f"/api/v1/providers/{first_code}")
+    assert detail_by_code.status_code == 200
+    assert detail_by_code.json()["provider_code"] == first_code
 
 
 def test_provider_creation_and_ownership(client):
@@ -215,3 +223,56 @@ def test_admin_authorization_and_verification_workflow(client):
         )
         assert rej_res.status_code == 200
         assert rej_res.json()["status"] == "REJECTED"
+
+
+def test_brd_extras_districts_bounds_masking_replies_and_audit_logs(client):
+    # 1. 55 MP districts
+    districts = client.get("/api/v1/meta/districts")
+    assert districts.status_code == 200
+    assert len(districts.json()) == 55
+
+    # 2. Guest sees masked phone; authenticated user sees full phone
+    guest_list = client.get("/api/v1/providers", params={"city": "Bhopal"}).json()["items"]
+    assert guest_list[0]["phone_masked"] is True
+    assert "XXX" in guest_list[0]["phone"]
+
+    citizen_token = login_user(client, "citizen@yellowdiary.local", "Citizen@12345")
+    auth_detail = client.get(
+        f"/api/v1/providers/{guest_list[0]['id']}",
+        headers=auth_headers(citizen_token),
+    ).json()
+    assert auth_detail["phone_masked"] is False
+    assert "XXX" not in auth_detail["phone"]
+
+    # 3. Bounding-box search
+    bounds = client.get(
+        "/api/v1/providers/bounds",
+        params={"min_lat": 22.0, "max_lat": 24.0, "min_lon": 77.0, "max_lon": 78.0},
+    )
+    assert bounds.status_code == 200
+    assert len(bounds.json()) >= 1
+
+    # 4. Review reply & flag
+    provider_token = login_user(client, "provider@yellowdiary.local", "Provider@12345")
+    prov_dash = client.get("/api/v1/provider/dashboard", headers=auth_headers(provider_token)).json()
+    pid = prov_dash["provider"]["id"]
+    revs = client.get(f"/api/v1/providers/{pid}/reviews").json()
+    if revs:
+        rid = revs[0]["id"]
+        reply = client.patch(
+            f"/api/v1/reviews/{rid}/reply",
+            headers=auth_headers(provider_token),
+            json={"provider_reply": "Thank you for your feedback!"},
+        )
+        assert reply.status_code == 200
+        assert reply.json()["provider_reply"] == "Thank you for your feedback!"
+
+        flag = client.post(f"/api/v1/reviews/{rid}/flag", headers=auth_headers(citizen_token))
+        assert flag.status_code == 200
+        assert flag.json()["is_flagged"] is True
+
+    # 5. Audit logs & refresh token
+    admin_token = login_user(client, "admin@yellowdiary.local", "Admin@12345")
+    logs = client.get("/api/v1/admin/audit-logs", headers=auth_headers(admin_token))
+    assert logs.status_code == 200
+    assert len(logs.json()) >= 1

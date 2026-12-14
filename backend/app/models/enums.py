@@ -5,6 +5,7 @@ class UserRole(str, enum.Enum):
     CITIZEN = "CITIZEN"
     PROVIDER = "PROVIDER"
     ADMIN = "ADMIN"
+    SUPER_ADMIN = "SUPER_ADMIN"
 
 
 class AvailabilityStatus(str, enum.Enum):
@@ -18,3 +19,4 @@ class VerificationStatus(str, enum.Enum):
     PENDING_VERIFICATION = "PENDING_VERIFICATION"
     VERIFIED = "VERIFIED"
     REJECTED = "REJECTED"
+    REVOKED = "REVOKED"

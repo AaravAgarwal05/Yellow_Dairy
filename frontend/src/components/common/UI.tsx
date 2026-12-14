@@ -29,9 +29,9 @@ export const Button = React.forwardRef<
 >(({ className, variant = "primary", size = "md", ...props }, ref) => {
   const variants = {
     primary: "bg-primary text-charcoal hover:bg-[#eab832] font-semibold shadow-sm",
-    secondary: "bg-charcoal text-white hover:bg-secondary-dark font-medium shadow-sm",
-    outline: "border border-gray-300 bg-white text-charcoal hover:bg-gray-50 font-medium",
-    ghost: "text-charcoal hover:bg-gray-100 font-medium",
+    secondary: "bg-charcoal text-white hover:bg-secondary-dark dark:bg-white/10 dark:hover:bg-white/20 font-medium shadow-sm",
+    outline: "border border-gray-300 dark:border-white/15 bg-white dark:bg-[#202124] text-charcoal dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/5 font-medium",
+    ghost: "text-charcoal dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 font-medium",
     danger: "bg-danger text-white hover:bg-[#c53838] font-medium shadow-sm",
     success: "bg-success text-white hover:bg-[#1a6e4a] font-medium shadow-sm",
   };
@@ -64,7 +64,12 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("bg-white rounded-xl border border-gray-200/80 shadow-sm", className)}>
+    <div
+      className={cn(
+        "bg-white dark:bg-[#1c1d21] rounded-xl border border-gray-200/80 dark:border-white/10 shadow-sm",
+        className
+      )}
+    >
       {children}
     </div>
   );
@@ -77,7 +82,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "w-full h-10 px-3 rounded-lg border border-gray-300 bg-white text-sm text-charcoal placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
+      "w-full h-10 px-3 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#141518] text-sm text-charcoal dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
       className
     )}
     {...props}
@@ -92,7 +97,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "w-full h-10 px-3 rounded-lg border border-gray-300 bg-white text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
+      "w-full h-10 px-3 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#141518] text-sm text-charcoal dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
       className
     )}
     {...props}
@@ -109,7 +114,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full p-3 rounded-lg border border-gray-300 bg-white text-sm text-charcoal placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
+      "w-full p-3 rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#141518] text-sm text-charcoal dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition",
       className
     )}
     {...props}
@@ -134,11 +139,11 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
       </span>
     );
   }
-  if (status === "REJECTED") {
+  if (status === "REJECTED" || status === "REVOKED") {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-danger border border-red-200">
         <XCircle className="w-3.5 h-3.5" />
-        Rejected
+        {status === "REVOKED" ? "Revoked" : "Rejected"}
       </span>
     );
   }
@@ -200,9 +205,9 @@ export function StarRating({
           />
         ))}
       </div>
-      <span className="text-sm font-semibold text-charcoal">{rating.toFixed(1)}</span>
+      <span className="text-sm font-semibold text-charcoal dark:text-gray-100">{rating.toFixed(1)}</span>
       {count !== undefined && (
-        <span className="text-xs text-muted">({count})</span>
+        <span className="text-xs text-muted dark:text-gray-400">({count})</span>
       )}
     </div>
   );
@@ -232,7 +237,7 @@ export function CategoryIcon({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-gray-200/80", className)} />;
+  return <div className={cn("animate-pulse rounded-lg bg-gray-200/80 dark:bg-white/10", className)} />;
 }
 
 export function EmptyState({
@@ -247,12 +252,12 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-4 bg-white rounded-xl border border-dashed border-gray-300">
-      <div className="w-12 h-12 rounded-full bg-primary/15 text-charcoal flex items-center justify-center mb-3">
+    <div className="flex flex-col items-center justify-center text-center py-12 px-4 bg-white dark:bg-[#1c1d21] rounded-xl border border-dashed border-gray-300 dark:border-white/15">
+      <div className="w-12 h-12 rounded-full bg-primary/15 text-charcoal dark:text-primary flex items-center justify-center mb-3">
         <Icon className="w-6 h-6" />
       </div>
-      <h3 className="text-base font-semibold text-charcoal">{title}</h3>
-      <p className="text-sm text-muted mt-1 max-w-md">{description}</p>
+      <h3 className="text-base font-semibold text-charcoal dark:text-gray-100">{title}</h3>
+      <p className="text-sm text-muted dark:text-gray-400 mt-1 max-w-md">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -279,10 +284,10 @@ export function ConfirmDialog({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-gray-200">
-        <h3 className="text-lg font-bold text-charcoal">{title}</h3>
-        <p className="text-sm text-muted mt-2">{description}</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-white dark:bg-[#1c1d21] rounded-xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-white/15">
+        <h3 className="text-lg font-bold text-charcoal dark:text-gray-100">{title}</h3>
+        <p className="text-sm text-muted dark:text-gray-400 mt-2">{description}</p>
         <div className="flex items-center justify-end gap-3 mt-6">
           <Button variant="outline" onClick={onCancel} disabled={isLoading}>
             Cancel

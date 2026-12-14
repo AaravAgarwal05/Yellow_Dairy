@@ -1,18 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MapPin, Save } from "lucide-react";
+import { Crosshair, MapPin, Save } from "lucide-react";
 import {
   categoriesApi,
+  metaApi,
   providerDashboardApi,
   providersApi,
 } from "../../services/endpoints";
 import { getApiErrorMessage } from "../../services/api";
-import { MP_CITIES } from "../../utils/constants";
 import {
   Button,
   Card,
@@ -37,6 +37,7 @@ const providerSchema = z.object({
   locality: z.string().min(2, "Locality is required"),
   city: z.string().min(2, "City is required"),
   district: z.string().min(2, "District is required"),
+  state: z.string().min(2, "State is required"),
   pincode: z.string().regex(/^\d{6}$/, "Pincode must be 6 digits"),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
@@ -50,10 +51,16 @@ type ProviderFormValues = z.infer<typeof providerSchema>;
 export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [locatingGps, setLocatingGps] = useState(false);
 
   const { data: categories } = useQuery({
     queryKey: ["categories"],
     queryFn: categoriesApi.list,
+  });
+
+  const { data: states } = useQuery({
+    queryKey: ["india-states"],
+    queryFn: metaApi.states,
   });
 
   const { data: dashboard, isLoading: loadingDashboard } = useQuery({
@@ -75,6 +82,7 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
     defaultValues: {
       city: "Bhopal",
       district: "Bhopal",
+      state: "MP",
       latitude: 23.2599,
       longitude: 77.4126,
       working_hours: "9:00 AM - 7:00 PM",
@@ -98,6 +106,7 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
         locality: existingProvider.locality,
         city: existingProvider.city,
         district: existingProvider.district,
+        state: existingProvider.state || "MP",
         pincode: existingProvider.pincode,
         latitude: existingProvider.latitude,
         longitude: existingProvider.longitude,
@@ -108,8 +117,94 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
     }
   }, [mode, existingProvider, reset]);
 
+  const selectedState = watch("state") || "MP";
+  const { data: cities } = useQuery({
+    queryKey: ["india-cities", selectedState],
+    queryFn: () => metaApi.cities(selectedState),
+  });
+
   const lat = Number(watch("latitude") || 23.2599);
   const lng = Number(watch("longitude") || 77.4126);
+
+  const handleUseGpsLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("GPS geolocation is not supported by your browser. Please enter coordinates or pick on the map.");
+      return;
+    }
+
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const gpsLat = Number(position.coords.latitude.toFixed(6));
+        const gpsLng = Number(position.coords.longitude.toFixed(6));
+        setValue("latitude", gpsLat, { shouldValidate: true, shouldDirty: true });
+        setValue("longitude", gpsLng, { shouldValidate: true, shouldDirty: true });
+
+        // Best-effort reverse geocoding for address fields; falls back gracefully if unavailable
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${gpsLat}&lon=${gpsLng}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const addr = data?.address;
+            if (addr) {
+              const streetParts = [addr.house_number, addr.road, addr.neighbourhood]
+                .filter(Boolean)
+                .join(", ");
+              if (streetParts) {
+                setValue("address", streetParts, { shouldValidate: true });
+              } else if (data.display_name) {
+                setValue("address", String(data.display_name).split(",").slice(0, 2).join(", "), {
+                  shouldValidate: true,
+                });
+              }
+
+              const locality =
+                addr.suburb || addr.neighbourhood || addr.residential || addr.village || addr.town;
+              if (locality) {
+                setValue("locality", locality, { shouldValidate: true });
+              }
+
+              const detectedCity = addr.city || addr.town || addr.state_district;
+              if (detectedCity) {
+                const matchedCity = cities?.find((c) =>
+                  String(detectedCity).toLowerCase().includes(c.name.toLowerCase())
+                );
+                if (matchedCity) {
+                  setValue("city", matchedCity.name, { shouldValidate: true });
+                  setValue("district", matchedCity.name, { shouldValidate: true });
+                } else {
+                  setValue("city", String(detectedCity), { shouldValidate: true });
+                }
+              }
+
+              if (addr.postcode && /^\d{6}$/.test(String(addr.postcode))) {
+                setValue("pincode", String(addr.postcode), { shouldValidate: true });
+              }
+            }
+          }
+        } catch {
+          // Ignore reverse-geocoding network errors; GPS coordinates are already set
+        } finally {
+          setLocatingGps(false);
+          toast.success("GPS location captured and pinned on the map!");
+        }
+      },
+      (err) => {
+        setLocatingGps(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          toast.error("Location permission denied. Please allow GPS access or click on the map.");
+        } else if (err.code === err.TIMEOUT) {
+          toast.error("GPS location request timed out. Please try again or pick on the map.");
+        } else {
+          toast.error("Unable to fetch GPS location. Please select your location on the map.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
 
   const mutation = useMutation({
     mutationFn: async (values: ProviderFormValues) => {
@@ -143,10 +238,10 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">
+        <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">
           {mode === "edit" ? "Edit Provider Profile" : "Create Provider Profile"}
         </h1>
-        <p className="text-sm text-muted mt-0.5">
+        <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
           Provide accurate business, pricing, and location details for citizens.
         </p>
       </div>
@@ -263,10 +358,22 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
 
           {/* Address */}
           <div className="pt-4 border-t border-gray-100 space-y-4">
-            <h2 className="text-base font-bold text-charcoal flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-primary" />
-              Address & Map Coordinates
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-charcoal dark:text-white flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-primary" />
+                Address & Map Coordinates
+              </h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleUseGpsLocation}
+                disabled={locatingGps}
+              >
+                <Crosshair className="w-4 h-4 text-primary" />
+                {locatingGps ? "Fetching GPS..." : "Use Current GPS Location"}
+              </Button>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -289,9 +396,26 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-charcoal mb-1">
+                <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
+                  State / UT *
+                </label>
+                <Select
+                  {...register("state")}
+                  onChange={(e) => {
+                    setValue("state", e.target.value);
+                  }}
+                >
+                  {states?.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
                   City *
                 </label>
                 <Select
@@ -299,23 +423,24 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
                   onChange={(e) => {
                     const cityName = e.target.value;
                     setValue("city", cityName);
-                    const found = MP_CITIES.find((c) => c.name === cityName);
+                    const found = cities?.find((c) => c.name === cityName);
                     if (found) {
-                      setValue("district", found.district);
+                      setValue("district", found.name);
                       setValue("latitude", found.latitude);
                       setValue("longitude", found.longitude);
                     }
                   }}
                 >
-                  {MP_CITIES.map((c) => (
-                    <option key={c.name} value={c.name}>
+                  <option value="">Select Major City</option>
+                  {cities?.map((c) => (
+                    <option key={`${c.state_code}-${c.name}`} value={c.name}>
                       {c.name}
                     </option>
                   ))}
                 </Select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-charcoal mb-1">
+                <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
                   District *
                 </label>
                 <Input {...register("district")} />
@@ -324,7 +449,7 @@ export function ProviderProfileFormPage({ mode }: { mode: "create" | "edit" }) {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-charcoal mb-1">
+                <label className="block text-sm font-medium text-charcoal dark:text-gray-200 mb-1">
                   Pincode (6 digits) *
                 </label>
                 <Input placeholder="462011" maxLength={6} {...register("pincode")} />

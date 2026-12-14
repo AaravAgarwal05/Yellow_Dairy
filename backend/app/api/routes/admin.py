@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
@@ -12,7 +13,15 @@ from app.models.provider import ServiceProvider
 from app.models.review import Review
 from app.models.user import User
 from app.models.verification import VerificationRequest
-from app.schemas.admin import AdminStatsResponse, ChartItem, ProviderStatusUpdate
+from app.schemas.admin import (
+    AdminStatsResponse,
+    AuditLogResponse,
+    CategoryCreate,
+    CategoryUpdate,
+    ChartItem,
+    ProviderStatusUpdate,
+)
+from app.schemas.category import CategoryResponse
 from app.schemas.provider import ProviderResponse
 from app.schemas.review import ReviewWithProviderResponse
 from app.services.provider_service import serialize_provider
@@ -23,19 +32,24 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 
 @router.get("/dashboard", response_model=AdminStatsResponse)
 def get_admin_dashboard(
+    district: Optional[str] = Query(default=None),
+    category_id: Optional[int] = Query(default=None),
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    total_providers = db.query(func.count(ServiceProvider.id)).scalar() or 0
+    prov_query = db.query(ServiceProvider)
+    if district and district.strip():
+        prov_query = prov_query.filter(ServiceProvider.district.ilike(f"%{district.strip()}%"))
+    if category_id is not None:
+        prov_query = prov_query.filter(ServiceProvider.category_id == category_id)
+
+    total_providers = prov_query.count()
     total_citizens = (
         db.query(func.count(User.id)).filter(User.role == UserRole.CITIZEN).scalar() or 0
     )
-    total_verified = (
-        db.query(func.count(ServiceProvider.id))
-        .filter(ServiceProvider.verification_status == VerificationStatus.VERIFIED)
-        .scalar()
-        or 0
-    )
+    total_verified = prov_query.filter(
+        ServiceProvider.verification_status == VerificationStatus.VERIFIED
+    ).count()
     pending_verifications = (
         db.query(func.count(VerificationRequest.id))
         .filter(VerificationRequest.status == VerificationStatus.PENDING_VERIFICATION)
@@ -206,6 +220,9 @@ def admin_list_reviews(
             citizen_name=r.citizen.full_name if r.citizen else "Citizen",
             rating=r.rating,
             comment=r.comment,
+            tags=r.tags,
+            provider_reply=r.provider_reply,
+            replied_at=r.replied_at,
             is_flagged=r.is_flagged,
             is_deleted=r.is_deleted,
             created_at=r.created_at,
@@ -244,3 +261,109 @@ def admin_delete_review(
     )
     db.commit()
     return None
+
+
+@router.get("/audit-logs", response_model=List[AuditLogResponse])
+def list_audit_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    return (
+        db.query(AuditLog)
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@router.post("/categories", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
+def create_category(
+    payload: CategoryCreate,
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    if db.query(ServiceCategory).filter(ServiceCategory.slug == payload.slug.lower().strip()).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Category slug already exists.")
+    cat = ServiceCategory(
+        name=payload.name.strip(),
+        slug=payload.slug.lower().strip(),
+        description=payload.description.strip(),
+        icon_name=payload.icon_name.strip(),
+        is_active=True,
+    )
+    db.add(cat)
+    db.add(
+        AuditLog(
+            actor_id=current_user.id,
+            action="CREATE_CATEGORY",
+            target_entity="service_category",
+            details=cat.name,
+        )
+    )
+    db.commit()
+    db.refresh(cat)
+    return CategoryResponse(
+        id=cat.id,
+        name=cat.name,
+        slug=cat.slug,
+        description=cat.description,
+        icon_name=cat.icon_name,
+        is_active=cat.is_active,
+        provider_count=0,
+    )
+
+
+@router.patch("/categories/{category_id}", response_model=CategoryResponse)
+def update_category(
+    category_id: int,
+    payload: CategoryUpdate,
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    cat = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
+    if not cat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(cat, k, v.strip() if isinstance(v, str) else v)
+    db.commit()
+    db.refresh(cat)
+    return CategoryResponse(
+        id=cat.id,
+        name=cat.name,
+        slug=cat.slug,
+        description=cat.description,
+        icon_name=cat.icon_name,
+        is_active=cat.is_active,
+        provider_count=0,
+    )
+
+
+@router.post("/verifications/expire-check")
+def run_verification_expiry_check(
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    expired = (
+        db.query(ServiceProvider)
+        .filter(
+            ServiceProvider.verification_status == VerificationStatus.VERIFIED,
+            ServiceProvider.verification_expires_at.is_not(None),
+            ServiceProvider.verification_expires_at < now,
+        )
+        .all()
+    )
+    for p in expired:
+        p.verification_status = VerificationStatus.UNVERIFIED
+        db.add(
+            AuditLog(
+                actor_id=current_user.id,
+                action="VERIFICATION_EXPIRED",
+                target_entity="service_provider",
+                target_id=p.id,
+                details="12-month verification badge expired.",
+            )
+        )
+    db.commit()
+    return {"expired_count": len(expired)}

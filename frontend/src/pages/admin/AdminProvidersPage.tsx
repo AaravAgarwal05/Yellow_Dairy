@@ -62,8 +62,8 @@ export function AdminProvidersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">Manage Providers</h1>
-        <p className="text-sm text-muted mt-0.5">
+        <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">Manage Providers</h1>
+        <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
           Search, inspect, verify, or activate/deactivate service providers.
         </p>
       </div>
@@ -112,7 +112,12 @@ export function AdminProvidersPage() {
             <Card key={p.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-bold text-charcoal text-base">{p.business_name}</h3>
+                  <h3 className="font-bold text-charcoal dark:text-white text-base">{p.business_name}</h3>
+                  {p.provider_code && (
+                    <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-gray-100 dark:bg-white/10 text-charcoal dark:text-primary">
+                      {p.provider_code}
+                    </span>
+                  )}
                   <VerificationBadge status={p.verification_status} />
                   {!p.is_active && (
                     <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-danger">
@@ -120,14 +125,14 @@ export function AdminProvidersPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-muted">
+                <p className="text-xs text-muted dark:text-gray-400">
                   {p.category?.name} • {p.locality}, {p.city} • {formatINR(p.visiting_charge)} • ★{" "}
                   {p.avg_rating.toFixed(1)} ({p.review_count})
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Link to={`/providers/${p.id}`}>
+                <Link to={`/providers/${p.provider_code || p.id}`}>
                   <Button variant="outline" size="sm">
                     <ExternalLink className="w-3.5 h-3.5" />
                     View

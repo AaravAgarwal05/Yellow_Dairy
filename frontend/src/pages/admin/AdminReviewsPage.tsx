@@ -47,8 +47,8 @@ export function AdminReviewsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-charcoal">Manage Reviews</h1>
-        <p className="text-sm text-muted mt-0.5">
+        <h1 className="text-2xl font-extrabold text-charcoal dark:text-white">Manage Reviews</h1>
+        <p className="text-sm text-muted dark:text-gray-400 mt-0.5">
           Monitor citizen feedback and moderate inappropriate reviews.
         </p>
       </div>
@@ -91,20 +91,20 @@ export function AdminReviewsPage() {
             <Card key={rev.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-sm text-charcoal">
+                  <span className="font-bold text-sm text-charcoal dark:text-white">
                     {rev.citizen_name}
                   </span>
-                  <span className="text-xs text-muted">reviewed</span>
+                  <span className="text-xs text-muted dark:text-gray-400">reviewed</span>
                   <Link
                     to={`/providers/${rev.provider_id}`}
-                    className="font-semibold text-sm text-charcoal hover:underline"
+                    className="font-semibold text-sm text-charcoal dark:text-primary hover:underline"
                   >
                     {rev.provider_name}
                   </Link>
                   <StarRating rating={rev.rating} />
                 </div>
-                <p className="text-sm text-gray-700">{rev.comment}</p>
-                <p className="text-xs text-muted">
+                <p className="text-sm text-gray-700 dark:text-gray-300">{rev.comment}</p>
+                <p className="text-xs text-muted dark:text-gray-400">
                   {rev.category_name} • {rev.provider_city} • {formatDate(rev.created_at)}
                 </p>
               </div>

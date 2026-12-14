@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { BookOpen, LayoutDashboard, LogOut, Menu, User as UserIcon, X } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { BookOpen, LayoutDashboard, LogOut, Menu, Moon, Sun, User as UserIcon, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { Button } from "../common/UI";
 import { getInitials } from "../../utils/cn";
 
 export function Navbar() {
   const { user, logout, getDashboardPath } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const isMapView =
+    location.pathname === "/explore" &&
+    new URLSearchParams(location.search).get("view") === "map";
+  const isExploreList = location.pathname === "/explore" && !isMapView;
 
   const handleLogout = () => {
     logout();
@@ -36,14 +44,34 @@ export function Navbar() {
 
         {/* Desktop Nav */}
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-          <Link to="/" className="text-gray-200 hover:text-primary transition-colors">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              isActive ? "text-primary font-semibold" : "text-gray-200 hover:text-primary transition-colors"
+            }
+          >
             Home
-          </Link>
-          <Link to="/explore" className="text-gray-200 hover:text-primary transition-colors">
+          </NavLink>
+          <Link
+            to="/explore"
+            className={
+              isExploreList
+                ? "text-primary font-semibold"
+                : "text-gray-200 hover:text-primary transition-colors"
+            }
+          >
             Explore Services
           </Link>
-          <Link to="/#categories" className="text-gray-200 hover:text-primary transition-colors">
-            Categories
+          <Link
+            to="/explore?view=map"
+            className={
+              isMapView
+                ? "text-primary font-semibold"
+                : "text-gray-200 hover:text-primary transition-colors"
+            }
+          >
+            Map View
           </Link>
           {(!user || user.role !== "PROVIDER") && (
             <Link
@@ -57,6 +85,15 @@ export function Navbar() {
 
         {/* Desktop Auth Actions */}
         <div className="hidden md:flex items-center gap-3">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle dark mode"
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="p-2 rounded-lg text-gray-300 hover:text-primary hover:bg-white/10 transition-colors"
+          >
+            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
           {user ? (
             <>
               <Link
@@ -100,14 +137,24 @@ export function Navbar() {
         </div>
 
         {/* Mobile menu button */}
-        <button
-          type="button"
-          className="md:hidden p-2 rounded-lg text-gray-200 hover:bg-white/10"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label="Toggle menu"
-        >
-          {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
+        <div className="md:hidden flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle dark mode"
+            className="p-2 rounded-lg text-gray-200 hover:bg-white/10"
+          >
+            {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+          <button
+            type="button"
+            className="p-2 rounded-lg text-gray-200 hover:bg-white/10"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label="Toggle menu"
+          >
+            {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Dropdown */}
@@ -128,11 +175,11 @@ export function Navbar() {
             Explore Services
           </Link>
           <Link
-            to="/#categories"
+            to="/explore?view=map"
             onClick={() => setMobileOpen(false)}
             className="block py-2 text-sm text-gray-200 hover:text-primary"
           >
-            Categories
+            Map View
           </Link>
           {(!user || user.role !== "PROVIDER") && (
             <Link

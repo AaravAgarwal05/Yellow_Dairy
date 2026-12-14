@@ -2,11 +2,23 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.db.session import get_db
 from app.models.enums import UserRole
 from app.models.user import User
-from app.schemas.user import TokenResponse, UserLogin, UserRegister, UserResponse
+from app.schemas.user import (
+    RefreshTokenRequest,
+    TokenResponse,
+    UserLogin,
+    UserRegister,
+    UserResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -40,7 +52,12 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_access_token(subject=user.id, role=user.role.value)
-    return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
+    refresh = create_refresh_token(subject=user.id, role=user.role.value)
+    return TokenResponse(
+        access_token=token,
+        refresh_token=refresh,
+        user=UserResponse.model_validate(user),
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -58,7 +75,35 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
         )
 
     token = create_access_token(subject=user.id, role=user.role.value)
-    return TokenResponse(access_token=token, user=UserResponse.model_validate(user))
+    refresh = create_refresh_token(subject=user.id, role=user.role.value)
+    return TokenResponse(
+        access_token=token,
+        refresh_token=refresh,
+        user=UserResponse.model_validate(user),
+    )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    decoded = decode_access_token(payload.refresh_token)
+    if not decoded or decoded.get("type") != "refresh" or "sub" not in decoded:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token.",
+        )
+    user = db.query(User).filter(User.id == int(decoded["sub"]), User.is_active.is_(True)).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive.",
+        )
+    new_access = create_access_token(subject=user.id, role=user.role.value)
+    new_refresh = create_refresh_token(subject=user.id, role=user.role.value)
+    return TokenResponse(
+        access_token=new_access,
+        refresh_token=new_refresh,
+        user=UserResponse.model_validate(user),
+    )
 
 
 @router.get("/me", response_model=UserResponse)

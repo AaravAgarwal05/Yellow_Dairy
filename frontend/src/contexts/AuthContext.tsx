@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const getDashboardPath = useCallback(
     (role?: UserRole) => {
       const activeRole = role ?? user?.role;
-      if (activeRole === "ADMIN") return "/admin";
+      if (activeRole === "ADMIN" || activeRole === "SUPER_ADMIN") return "/admin";
       if (activeRole === "PROVIDER") return "/provider/dashboard";
       return "/dashboard";
     },
