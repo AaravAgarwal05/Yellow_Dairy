@@ -45,15 +45,14 @@ export function ExplorePage() {
   >((searchParams.get("sort_by") as "highest_rated") || "highest_rated");
   const [page, setPage] = useState(Number(searchParams.get("page") || 1));
 
-  const [viewMode, setViewMode] = useState<"list" | "map">(
-    searchParams.get("view") === "map" ? "map" : "list"
-  );
+  const viewMode: "list" | "map" = searchParams.get("view") === "map" ? "map" : "list";
 
-  useEffect(() => {
-    const urlView = searchParams.get("view");
-    if (urlView === "map") setViewMode("map");
-    else if (urlView === "list") setViewMode("list");
-  }, [searchParams]);
+  const setViewMode = (mode: "list" | "map") => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === "map") next.set("view", "map");
+    else next.delete("view");
+    setSearchParams(next, { replace: true });
+  };
   const [userCoords, setUserCoords] = useState<[number, number] | null>(null);
   const [locating, setLocating] = useState(false);
   const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
@@ -158,14 +157,30 @@ export function ExplorePage() {
   });
 
   const { data: mapHierarchyProviders, isLoading: isLoadingMap } = useQuery({
-    queryKey: ["map-hierarchy", selectedState, city, categoryId, verifiedOnly],
-    queryFn: () =>
-      providersApi.mapHierarchy({
+    queryKey: [
+      "map-hierarchy",
+      q,
+      selectedState,
+      city,
+      categoryId,
+      minRating,
+      verifiedOnly,
+      availability,
+      maxCharge,
+    ],
+    queryFn: () => {
+      setBoundsProviders(null);
+      return providersApi.mapHierarchy({
+        q: q.trim() || undefined,
         state: selectedState || undefined,
         city: city || undefined,
         category_id: categoryId ? Number(categoryId) : undefined,
+        min_rating: minRating ? Number(minRating) : undefined,
         verified_only: verifiedOnly || undefined,
-      }),
+        availability: (availability as AvailabilityStatus) || undefined,
+        max_charge: maxCharge ? Number(maxCharge) : undefined,
+      });
+    },
     enabled: viewMode === "map",
   });
 

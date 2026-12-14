@@ -105,10 +105,14 @@ export const providersApi = {
     return res.data;
   },
   mapHierarchy: async (params: {
+    q?: string;
     state?: string;
     city?: string;
     category_id?: number;
+    min_rating?: number;
     verified_only?: boolean;
+    availability?: AvailabilityStatus;
+    max_charge?: number;
   }): Promise<Provider[]> => {
     const cleanParams = Object.fromEntries(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== "" && v !== null)
