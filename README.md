@@ -2,7 +2,21 @@
 
 **Find Trusted Local Services Near You.**
 
-Yellow Diary is a full-stack digital Yellow Pages-style local service provider directory built for Madhya Pradesh, India. It connects citizens with local electricians, plumbers, carpenters, AC repair technicians, appliance repair specialists, painters, cleaners, mechanics, RO technicians, and pest control services.
+Yellow Diary is a full-stack digital Yellow Pages-style local service provider directory built for India. It connects citizens with local electricians, plumbers, carpenters, AC repair technicians, appliance repair specialists, painters, cleaners, mechanics, RO technicians, and pest control services.
+
+---
+
+## Engineering Documentation
+
+Comprehensive A-to-Z technical documentation is available in [`docs/`](./docs/README.md):
+
+- **[Documentation Index](./docs/README.md)** — Quick navigation guide
+- **[System Architecture](./docs/ARCHITECTURE.md)** — High-level component & sequence diagrams, frontend/backend layering
+- **[Database Schema & ERD](./docs/DATABASE_SCHEMA.md)** — SQLAlchemy 2.0 schema, indexes, and structured `provider_code` specification
+- **[REST API Reference](./docs/API_REFERENCE.md)** — Complete `/api/v1` endpoint reference, parameters, and RBAC rules
+- **[Security & RBAC](./docs/SECURITY_AND_RBAC.md)** — JWT access/refresh lifecycle, role matrix, guest phone masking, and signed KYC URLs
+- **[Geospatial & Maps](./docs/GEOSPATIAL_AND_MAPS.md)** — 3-tier map hierarchy, Haversine distance & ETA, bounding-box search, and GPS onboarding
+- **[Testing & Operations](./docs/TESTING_AND_OPERATIONS.md)** — Local setup, seeding, Pytest, Vite build, and Playwright E2E browser tests
 
 ---
 
@@ -198,4 +212,11 @@ npm run build
 ## Current MVP Limitations & Future Enhancements
 
 - **MVP Limitations**: Local SQLite database; demonstration-only verification workflow (no real Aadhaar/DigiLocker KYC); no online payment or appointment booking; no SMS/email notifications.
-- **Future Enhancements**: PostgreSQL + PostGIS spatial queries, real document KYC, OTP phone verification, appointment scheduling, and push/WhatsApp notifications.
+- **Platform Enhancements**: PostgreSQL + PostGIS spatial queries, automated DigiLocker e-KYC, OTP phone verification, appointment scheduling, bilingual Hindi + English UI, and push/WhatsApp notifications.
+
+### Next-Phase AI Features (Planned)
+1. **Natural-Language Problem Search ("Smart Triage")**: Allow citizens to type plain-English queries (e.g., *"My split AC is leaking water in Vijay Nagar, Indore under ₹300"*) and automatically extract the service category, state/city/locality, and budget filter.
+2. **AI Review Insights & Summary Card**: Summarize customer reviews on each provider profile into a concise **"What Citizens Say"** card highlighting key strengths, recurring feedback, and sentiment breakdown.
+3. **AI-Assisted Provider Bio & Review Reply Generator**: Help technicians generate polished business descriptions from brief keywords during onboarding and draft polite one-click replies to customer reviews.
+4. **Automated Review Moderation & Spam Detection**: Automatically score and flag incoming reviews containing spam links, abusive language, or suspicious patterns before entering the admin moderation queue.
+5. **Pre-Visit Issue Triage & Safety Tips**: Provide quick safety guidance (e.g., electrical/gas shutoff precautions) based on a citizen's issue description and recommend the appropriate technician category.
