@@ -1,6 +1,6 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case
+from sqlalchemy import case, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_optional_user, require_roles
@@ -49,10 +49,14 @@ def get_featured_providers(
 
 @router.get("/map-hierarchy", response_model=List[ProviderResponse])
 def get_map_hierarchy_providers(
+    q: Optional[str] = Query(default=None),
     state: Optional[str] = Query(default=None),
     city: Optional[str] = Query(default=None),
     category_id: Optional[int] = Query(default=None),
+    min_rating: Optional[float] = Query(default=None, ge=0.0, le=5.0),
     verified_only: bool = Query(default=False),
+    availability: Optional[AvailabilityStatus] = Query(default=None),
+    max_charge: Optional[float] = Query(default=None, ge=0.0),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -64,12 +68,33 @@ def get_map_hierarchy_providers(
     query = (
         db.query(ServiceProvider)
         .options(joinedload(ServiceProvider.category), joinedload(ServiceProvider.user))
+        .join(ServiceProvider.category)
         .filter(ServiceProvider.is_active.is_(True))
     )
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                ServiceProvider.provider_code.ilike(term),
+                ServiceProvider.business_name.ilike(term),
+                ServiceProvider.description.ilike(term),
+                ServiceProvider.city.ilike(term),
+                ServiceProvider.district.ilike(term),
+                ServiceProvider.state.ilike(term),
+                ServiceProvider.locality.ilike(term),
+                ServiceCategory.name.ilike(term),
+            )
+        )
     if category_id is not None:
         query = query.filter(ServiceProvider.category_id == category_id)
+    if min_rating is not None:
+        query = query.filter(ServiceProvider.avg_rating >= min_rating)
     if verified_only:
         query = query.filter(ServiceProvider.verification_status == VerificationStatus.VERIFIED)
+    if availability is not None:
+        query = query.filter(ServiceProvider.availability == availability)
+    if max_charge is not None:
+        query = query.filter(ServiceProvider.visiting_charge <= max_charge)
 
     if city and city.strip():
         query = query.filter(ServiceProvider.city.ilike(f"%{city.strip()}%"))
