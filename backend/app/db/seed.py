@@ -1,0 +1,591 @@
+from datetime import datetime, timezone
+from sqlalchemy.orm import Session
+
+from app.core.security import get_password_hash
+from app.db.init_db import init_db
+from app.db.session import SessionLocal
+from app.models.category import ServiceCategory
+from app.models.enums import AvailabilityStatus, UserRole, VerificationStatus
+from app.models.provider import ServiceProvider
+from app.models.review import Review
+from app.models.user import User
+from app.models.verification import VerificationRequest
+from app.services.rating_service import recalculate_provider_ratings
+
+CATEGORIES = [
+    ("Electrician", "electrician", "Wiring, switchboards, MCB repair, inverter setup, and electrical safety.", "Zap"),
+    ("Plumber", "plumber", "Pipe leaks, tap fitting, bathroom sanitaryware, and water tank plumbing.", "Droplets"),
+    ("Carpenter", "carpenter", "Furniture repair, door locks, modular woodwork, and custom fittings.", "Hammer"),
+    ("AC Repair", "ac-repair", "Split & window AC servicing, gas refilling, installation, and cooling issues.", "Wind"),
+    ("Appliance Repair", "appliance-repair", "Washing machine, refrigerator, microwave, and geyser servicing.", "Wrench"),
+    ("Painter", "painter", "Interior and exterior house painting, waterproofing, and texture finishes.", "Paintbrush"),
+    ("Cleaning", "cleaning", "Deep home cleaning, kitchen & bathroom sanitization, and sofa cleaning.", "Sparkles"),
+    ("Mechanic", "mechanic", "Two-wheeler and car breakdown assistance, servicing, and diagnostics.", "Car"),
+    ("RO Repair", "ro-repair", "RO water purifier installation, filter replacement, and TDS calibration.", "Filter"),
+    ("Pest Control", "pest-control", "Termite, cockroach, rodent, and general residential pest treatment.", "Bug"),
+]
+
+# 18 realistic demo providers across 6 Madhya Pradesh cities
+DEMO_PROVIDERS = [
+    # Primary demo provider account (provider@yellowdiary.local)
+    {
+        "email": "provider@yellowdiary.local",
+        "full_name": "Rajesh Sharma",
+        "user_phone": "9826011001",
+        "business_name": "Sharma Electricals & Home Care",
+        "category_slug": "electrician",
+        "description": "Demo listing: 12+ years of residential and commercial electrical troubleshooting, MCB distribution board upgrades, inverter installation, and earthing work across Bhopal.",
+        "experience_years": 12,
+        "visiting_charge": 199.0,
+        "phone": "9826011001",
+        "address": "Shop 14, Zone-II, Maharana Pratap Nagar",
+        "locality": "MP Nagar",
+        "city": "Bhopal",
+        "district": "Bhopal",
+        "pincode": "462011",
+        "latitude": 23.2332,
+        "longitude": 77.4343,
+        "working_hours": "8:30 AM - 8:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "verma.plumbing@yellowdiary.local",
+        "full_name": "Mahesh Verma",
+        "user_phone": "9826011002",
+        "business_name": "Verma Rapid Plumbing Solutions",
+        "category_slug": "plumber",
+        "description": "Demo listing: Fast leak detection, concealed pipe repair, bathroom fitting, and overhead tank cleaning in Arera Colony and nearby Bhopal sectors.",
+        "experience_years": 9,
+        "visiting_charge": 150.0,
+        "phone": "9826011002",
+        "address": "E-4/82, Arera Colony",
+        "locality": "Arera Colony",
+        "city": "Bhopal",
+        "district": "Bhopal",
+        "pincode": "462016",
+        "latitude": 23.2167,
+        "longitude": 77.4331,
+        "working_hours": "9:00 AM - 7:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "kolar.cool@yellowdiary.local",
+        "full_name": "Imran Khan",
+        "user_phone": "9826011003",
+        "business_name": "Bhopal CoolTech AC Service",
+        "category_slug": "ac-repair",
+        "description": "Demo listing: Split and inverter AC jet servicing, PCB diagnostics, copper piping, and seasonal maintenance across Kolar Road.",
+        "experience_years": 8,
+        "visiting_charge": 299.0,
+        "phone": "9826011003",
+        "address": "Plot 21, Banjari Chowk, Kolar Road",
+        "locality": "Kolar Road",
+        "city": "Bhopal",
+        "district": "Bhopal",
+        "pincode": "462042",
+        "latitude": 23.1785,
+        "longitude": 77.4170,
+        "working_hours": "9:00 AM - 8:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.PENDING_VERIFICATION,
+    },
+    {
+        "email": "patel.wood@yellowdiary.local",
+        "full_name": "Dinesh Patel",
+        "user_phone": "9826011004",
+        "business_name": "Patel Timber & Modular Works",
+        "category_slug": "carpenter",
+        "description": "Demo listing: Custom wardrobes, kitchen cabinet hinges, door alignment, and antique furniture restoration in Vijay Nagar, Indore.",
+        "experience_years": 15,
+        "visiting_charge": 250.0,
+        "phone": "9826011004",
+        "address": "48 Scheme No. 54, Vijay Nagar",
+        "locality": "Vijay Nagar",
+        "city": "Indore",
+        "district": "Indore",
+        "pincode": "452010",
+        "latitude": 22.7533,
+        "longitude": 75.8937,
+        "working_hours": "9:30 AM - 7:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "malwa.appliances@yellowdiary.local",
+        "full_name": "Suresh Joshi",
+        "user_phone": "9826011005",
+        "business_name": "Malwa Appliance Care",
+        "category_slug": "appliance-repair",
+        "description": "Demo listing: Doorstep repair for front-load washing machines, double-door refrigerators, and convection microwaves in Palasia.",
+        "experience_years": 10,
+        "visiting_charge": 249.0,
+        "phone": "9826011005",
+        "address": "12/3 New Palasia",
+        "locality": "New Palasia",
+        "city": "Indore",
+        "district": "Indore",
+        "pincode": "452001",
+        "latitude": 22.7244,
+        "longitude": 75.8839,
+        "working_hours": "9:00 AM - 8:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "indore.sparks@yellowdiary.local",
+        "full_name": "Anil Chouhan",
+        "user_phone": "9826011006",
+        "business_name": "Chouhan Smart Electric",
+        "category_slug": "electrician",
+        "description": "Demo listing: Home automation switches, chandelier mounting, three-phase fault finding, and earthing testing in Bhawarkua.",
+        "experience_years": 6,
+        "visiting_charge": 179.0,
+        "phone": "9826011006",
+        "address": "89 Bhawarkua Main Road",
+        "locality": "Bhawarkua",
+        "city": "Indore",
+        "district": "Indore",
+        "pincode": "452001",
+        "latitude": 22.6928,
+        "longitude": 75.8676,
+        "working_hours": "8:00 AM - 9:00 PM",
+        "availability": AvailabilityStatus.BUSY,
+        "verification_status": VerificationStatus.UNVERIFIED,
+    },
+    {
+        "email": "indore.clean@yellowdiary.local",
+        "full_name": "Pooja Tiwari",
+        "user_phone": "9826011007",
+        "business_name": "SparklePro Home Cleaning",
+        "category_slug": "cleaning",
+        "description": "Demo listing: Eco-friendly deep house cleaning, mechanized bathroom descaling, and sofa shampooing across Indore.",
+        "experience_years": 5,
+        "visiting_charge": 399.0,
+        "phone": "9826011007",
+        "address": "22 Sudama Nagar",
+        "locality": "Sudama Nagar",
+        "city": "Indore",
+        "district": "Indore",
+        "pincode": "452009",
+        "latitude": 22.6953,
+        "longitude": 75.8330,
+        "working_hours": "8:00 AM - 6:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "jbp.ro@yellowdiary.local",
+        "full_name": "Rakesh Dubey",
+        "user_phone": "9826011008",
+        "business_name": "Narmada Pure RO Services",
+        "category_slug": "ro-repair",
+        "description": "Demo listing: Complete RO+UV water purifier servicing, membrane replacement, and TDS testing in Wright Town and Napier Town.",
+        "experience_years": 7,
+        "visiting_charge": 149.0,
+        "phone": "9826011008",
+        "address": "56 Wright Town",
+        "locality": "Wright Town",
+        "city": "Jabalpur",
+        "district": "Jabalpur",
+        "pincode": "482002",
+        "latitude": 23.1620,
+        "longitude": 79.9322,
+        "working_hours": "9:00 AM - 7:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "jbp.painters@yellowdiary.local",
+        "full_name": "Kamlesh Yadav",
+        "user_phone": "9826011009",
+        "business_name": "Yadav Royal Painters",
+        "category_slug": "painter",
+        "description": "Demo listing: Interior emulsion, damp-proof exterior coatings, putty finishing, and stencil wall art in Jabalpur.",
+        "experience_years": 14,
+        "visiting_charge": 199.0,
+        "phone": "9826011009",
+        "address": "104 Civil Lines",
+        "locality": "Civil Lines",
+        "city": "Jabalpur",
+        "district": "Jabalpur",
+        "pincode": "482001",
+        "latitude": 23.1686,
+        "longitude": 79.9537,
+        "working_hours": "9:00 AM - 6:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.PENDING_VERIFICATION,
+    },
+    {
+        "email": "jbp.pest@yellowdiary.local",
+        "full_name": "Vikram Sen",
+        "user_phone": "9826011010",
+        "business_name": "ShieldGuard Pest Control",
+        "category_slug": "pest-control",
+        "description": "Demo listing: Odorless gel cockroach control, pre/post-construction anti-termite treatment, and rodent management.",
+        "experience_years": 8,
+        "visiting_charge": 349.0,
+        "phone": "9826011010",
+        "address": "18 Vijay Nagar",
+        "locality": "Vijay Nagar",
+        "city": "Jabalpur",
+        "district": "Jabalpur",
+        "pincode": "482002",
+        "latitude": 23.1859,
+        "longitude": 79.9145,
+        "working_hours": "9:00 AM - 7:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "gwl.mech@yellowdiary.local",
+        "full_name": "Harpreet Singh",
+        "user_phone": "9826011011",
+        "business_name": "Gwalior AutoAid Mechanics",
+        "category_slug": "mechanic",
+        "description": "Demo listing: On-spot battery jumpstart, two-wheeler & car periodic servicing, brake pad replacement, and OBD scanning.",
+        "experience_years": 11,
+        "visiting_charge": 299.0,
+        "phone": "9826011011",
+        "address": "Plot 9, City Centre",
+        "locality": "City Centre",
+        "city": "Gwalior",
+        "district": "Gwalior",
+        "pincode": "474011",
+        "latitude": 26.2124,
+        "longitude": 78.1772,
+        "working_hours": "8:00 AM - 9:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "gwl.plumber@yellowdiary.local",
+        "full_name": "Manoj Kushwah",
+        "user_phone": "9826011012",
+        "business_name": "Kushwah Pipe & Sanitary",
+        "category_slug": "plumber",
+        "description": "Demo listing: Motor pump installation, kitchen sink unclogging, and CPVC pipeline fitting in Lashkar, Gwalior.",
+        "experience_years": 7,
+        "visiting_charge": 149.0,
+        "phone": "9826011012",
+        "address": "33 Jayendraganj, Lashkar",
+        "locality": "Lashkar",
+        "city": "Gwalior",
+        "district": "Gwalior",
+        "pincode": "474009",
+        "latitude": 26.2036,
+        "longitude": 78.1578,
+        "working_hours": "9:00 AM - 7:30 PM",
+        "availability": AvailabilityStatus.ON_LEAVE,
+        "verification_status": VerificationStatus.UNVERIFIED,
+    },
+    {
+        "email": "gwl.ac@yellowdiary.local",
+        "full_name": "Deepak Tomar",
+        "user_phone": "9826011013",
+        "business_name": "Tomar HVAC & AC Care",
+        "category_slug": "ac-repair",
+        "description": "Demo listing: AC gas charging, compressor check, and window AC uninstallation in Morar, Gwalior.",
+        "experience_years": 6,
+        "visiting_charge": 275.0,
+        "phone": "9826011013",
+        "address": "72 Bara Bazar, Morar",
+        "locality": "Morar",
+        "city": "Gwalior",
+        "district": "Gwalior",
+        "pincode": "474006",
+        "latitude": 26.2298,
+        "longitude": 78.2236,
+        "working_hours": "9:30 AM - 8:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.REJECTED,
+    },
+    {
+        "email": "ujn.elec@yellowdiary.local",
+        "full_name": "Nitin Solanki",
+        "user_phone": "9826011014",
+        "business_name": "Mahakal Power & Electricals",
+        "category_slug": "electrician",
+        "description": "Demo listing: Reliable house wiring, ceiling fan & geyser installation, and emergency short-circuit repair in Freeganj, Ujjain.",
+        "experience_years": 9,
+        "visiting_charge": 150.0,
+        "phone": "9826011014",
+        "address": "15 Tower Chowk, Freeganj",
+        "locality": "Freeganj",
+        "city": "Ujjain",
+        "district": "Ujjain",
+        "pincode": "456010",
+        "latitude": 23.1828,
+        "longitude": 75.7885,
+        "working_hours": "8:30 AM - 8:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "ujn.ro@yellowdiary.local",
+        "full_name": "Ashok Parmar",
+        "user_phone": "9826011015",
+        "business_name": "Avantika WaterTech RO",
+        "category_slug": "ro-repair",
+        "description": "Demo listing: Annual RO maintenance, sediment & carbon filter changes, and booster pump repair in Ujjain.",
+        "experience_years": 5,
+        "visiting_charge": 140.0,
+        "phone": "9826011015",
+        "address": "41 Rishi Nagar",
+        "locality": "Rishi Nagar",
+        "city": "Ujjain",
+        "district": "Ujjain",
+        "pincode": "456010",
+        "latitude": 23.1654,
+        "longitude": 75.7929,
+        "working_hours": "9:00 AM - 7:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.PENDING_VERIFICATION,
+    },
+    {
+        "email": "sgr.carpenter@yellowdiary.local",
+        "full_name": "Brijesh Vishwakarma",
+        "user_phone": "9826011016",
+        "business_name": "Vishwakarma Craft & Carpentry",
+        "category_slug": "carpenter",
+        "description": "Demo listing: Door fitting, wooden bed repair, window mesh framing, and office desk assembly in Makronia, Sagar.",
+        "experience_years": 13,
+        "visiting_charge": 180.0,
+        "phone": "9826011016",
+        "address": "28 Makronia Chauraha",
+        "locality": "Makronia",
+        "city": "Sagar",
+        "district": "Sagar",
+        "pincode": "470004",
+        "latitude": 23.8475,
+        "longitude": 78.7905,
+        "working_hours": "9:00 AM - 7:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+    {
+        "email": "sgr.appliance@yellowdiary.local",
+        "full_name": "Rohan Sahu",
+        "user_phone": "9826011017",
+        "business_name": "Bundelkhand Appliance Fix",
+        "category_slug": "appliance-repair",
+        "description": "Demo listing: Refrigerator thermostat replacement, washing machine drum repair, and mixer-grinder servicing in Civil Lines, Sagar.",
+        "experience_years": 6,
+        "visiting_charge": 199.0,
+        "phone": "9826011017",
+        "address": "7 Civil Lines",
+        "locality": "Civil Lines",
+        "city": "Sagar",
+        "district": "Sagar",
+        "pincode": "470001",
+        "latitude": 23.8388,
+        "longitude": 78.7378,
+        "working_hours": "9:30 AM - 7:30 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.UNVERIFIED,
+    },
+    {
+        "email": "bpl.pest@yellowdiary.local",
+        "full_name": "Farhan Siddiqui",
+        "user_phone": "9826011018",
+        "business_name": "LakeCity Pest Solutions",
+        "category_slug": "pest-control",
+        "description": "Demo listing: Safe herbal cockroach treatment, termite barrier drilling, and bedbug sanitization in Shahpura, Bhopal.",
+        "experience_years": 10,
+        "visiting_charge": 350.0,
+        "phone": "9826011018",
+        "address": "B-12 Shahpura Sector A",
+        "locality": "Shahpura",
+        "city": "Bhopal",
+        "district": "Bhopal",
+        "pincode": "462039",
+        "latitude": 23.1995,
+        "longitude": 77.4202,
+        "working_hours": "9:00 AM - 7:00 PM",
+        "availability": AvailabilityStatus.AVAILABLE,
+        "verification_status": VerificationStatus.VERIFIED,
+    },
+]
+
+
+def seed_database(db: Session) -> None:
+    # 1. Seed Categories
+    category_map: dict[str, ServiceCategory] = {}
+    for name, slug, desc, icon in CATEGORIES:
+        cat = db.query(ServiceCategory).filter(ServiceCategory.slug == slug).first()
+        if not cat:
+            cat = ServiceCategory(
+                name=name,
+                slug=slug,
+                description=desc,
+                icon_name=icon,
+                is_active=True,
+            )
+            db.add(cat)
+            db.flush()
+        category_map[slug] = cat
+
+    # 2. Seed Admin Account
+    admin = db.query(User).filter(User.email == "admin@yellowdiary.local").first()
+    if not admin:
+        admin = User(
+            full_name="Yellow Diary Admin",
+            email="admin@yellowdiary.local",
+            phone="9000000001",
+            password_hash=get_password_hash("Admin@12345"),
+            role=UserRole.ADMIN,
+            is_active=True,
+        )
+        db.add(admin)
+        db.flush()
+
+    # 3. Seed Citizen Accounts
+    citizen_specs = [
+        ("Aarav Mishra", "citizen@yellowdiary.local", "9000000002", "Citizen@12345"),
+        ("Priya Kulkarni", "priya.citizen@yellowdiary.local", "9000000003", "Citizen@12345"),
+        ("Rohit Saxena", "rohit.citizen@yellowdiary.local", "9000000004", "Citizen@12345"),
+    ]
+    citizens: list[User] = []
+    for full_name, email, phone, pwd in citizen_specs:
+        c = db.query(User).filter(User.email == email).first()
+        if not c:
+            c = User(
+                full_name=full_name,
+                email=email,
+                phone=phone,
+                password_hash=get_password_hash(pwd),
+                role=UserRole.CITIZEN,
+                is_active=True,
+            )
+            db.add(c)
+            db.flush()
+        citizens.append(c)
+
+    # 4. Seed Demo Providers
+    seeded_providers: list[ServiceProvider] = []
+    for idx, pdata in enumerate(DEMO_PROVIDERS):
+        user = db.query(User).filter(User.email == pdata["email"]).first()
+        if not user:
+            user = User(
+                full_name=pdata["full_name"],
+                email=pdata["email"],
+                phone=pdata["user_phone"],
+                password_hash=get_password_hash("Provider@12345"),
+                role=UserRole.PROVIDER,
+                is_active=True,
+            )
+            db.add(user)
+            db.flush()
+
+        provider = db.query(ServiceProvider).filter(ServiceProvider.user_id == user.id).first()
+        if not provider:
+            cat = category_map[pdata["category_slug"]]
+            provider = ServiceProvider(
+                user_id=user.id,
+                category_id=cat.id,
+                business_name=pdata["business_name"],
+                description=pdata["description"],
+                experience_years=pdata["experience_years"],
+                visiting_charge=pdata["visiting_charge"],
+                phone=pdata["phone"],
+                email=pdata["email"],
+                address=pdata["address"],
+                locality=pdata["locality"],
+                city=pdata["city"],
+                district=pdata["district"],
+                pincode=pdata["pincode"],
+                latitude=pdata["latitude"],
+                longitude=pdata["longitude"],
+                working_hours=pdata["working_hours"],
+                availability=pdata["availability"],
+                verification_status=pdata["verification_status"],
+                is_active=True,
+            )
+            db.add(provider)
+            db.flush()
+
+            # Create verification request record for non-unverified providers
+            if pdata["verification_status"] == VerificationStatus.PENDING_VERIFICATION:
+                db.add(
+                    VerificationRequest(
+                        provider_id=provider.id,
+                        description=f"Requesting demo verification for {pdata['business_name']} in {pdata['city']}.",
+                        reference_number=f"YD-REF-{1000 + idx}",
+                        additional_info="Local shop address and contact number confirmed in demo dataset.",
+                        status=VerificationStatus.PENDING_VERIFICATION,
+                    )
+                )
+            elif pdata["verification_status"] == VerificationStatus.VERIFIED:
+                db.add(
+                    VerificationRequest(
+                        provider_id=provider.id,
+                        description=f"Demo verification record for {pdata['business_name']}.",
+                        reference_number=f"YD-REF-{1000 + idx}",
+                        status=VerificationStatus.VERIFIED,
+                        admin_remarks="Approved in demo seed data.",
+                        reviewed_by=admin.id,
+                        reviewed_at=datetime.now(timezone.utc),
+                    )
+                )
+            elif pdata["verification_status"] == VerificationStatus.REJECTED:
+                db.add(
+                    VerificationRequest(
+                        provider_id=provider.id,
+                        description=f"Demo verification record for {pdata['business_name']}.",
+                        reference_number=f"YD-REF-{1000 + idx}",
+                        status=VerificationStatus.REJECTED,
+                        admin_remarks="Incomplete business address details. Please update and re-submit.",
+                        reviewed_by=admin.id,
+                        reviewed_at=datetime.now(timezone.utc),
+                    )
+                )
+
+        seeded_providers.append(provider)
+
+    db.flush()
+
+    # 5. Seed Reviews (only if no reviews exist yet)
+    sample_comments = [
+        (5, "Very punctual and diagnosed the issue quickly. Transparent visiting charge."),
+        (5, "Polite technician, neat work, and explained everything clearly."),
+        (4, "Good service overall. Arrived on time and fixed the problem in one visit."),
+        (5, "Highly recommended! Fair pricing and clean execution."),
+        (4, "Responsive on call and resolved the issue without unnecessary part replacements."),
+    ]
+    existing_reviews_count = db.query(Review).count()
+    if existing_reviews_count == 0:
+        for i, provider in enumerate(seeded_providers):
+            # Add 2-3 reviews for verified providers, 1 for some others
+            num_reviews = 3 if provider.verification_status == VerificationStatus.VERIFIED else (1 if i % 2 == 0 else 0)
+            for j in range(min(num_reviews, len(citizens))):
+                rating, comment = sample_comments[(i + j) % len(sample_comments)]
+                db.add(
+                    Review(
+                        provider_id=provider.id,
+                        citizen_id=citizens[j].id,
+                        rating=rating,
+                        comment=comment,
+                    )
+                )
+        db.flush()
+
+    # Recalculate ratings for all providers
+    for provider in seeded_providers:
+        recalculate_provider_ratings(db, provider.id)
+
+    db.commit()
+
+
+def main() -> None:
+    init_db()
+    db = SessionLocal()
+    try:
+        seed_database(db)
+        print("Yellow Diary database seeded successfully.")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
