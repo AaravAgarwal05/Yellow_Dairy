@@ -1,6 +1,7 @@
 # Business Requirements Document (BRD)
-**Project Name:** Local Service Provider Directory – Madhya Pradesh (*MP SevaDirectory*)  
-**Organization:** MPOnline Limited  
+
+**Project Name:** Yellow Diary  
+**Tagline:** Find Trusted Local Services Near You.  
 
 ---
 
@@ -8,82 +9,82 @@
 
 | Field | Details |
 | :--- | :--- |
-| **Document Title** | Business Requirements Document – Local Service Provider Directory (MP) |
-| **Document Version** | 1.0 (Final Submission Draft) |
-| **Status** | Ready for Review & Sign-off |
-| **Prepared By** | Aarav Agarwal (Intern, MPOnline Online Internship Program) |
-| **Organization** | MPOnline Limited |
+| **Document Title** | Business Requirements Document – Yellow Diary (Local Service Provider Directory) |
+| **Document Version** | 2.0 |
+| **Status** | Finalized & Implemented |
+| **Prepared By** | Aarav Agarwal |
 | **Date** | December 14, 2026 |
-| **Intended Audience** | Internship Mentors, Project Evaluators, System Architects, Backend/Frontend Developers, QA Engineers |
+| **Intended Audience** | Product Reviewers, System Architects, Backend/Frontend Developers, QA Engineers |
 
 ### Revision History
 | Version | Date | Author | Description |
 | :--- | :--- | :--- | :--- |
-| 0.1 | 2026-12-10 | Aarav Agarwal | Initial project scoping and feature outline |
-| 1.0 | 2026-12-14 | Aarav Agarwal | Complete submission-ready BRD with geospatial architecture, RBAC, DB schema, and API specs |
+| 1.0 | 2026-12-10 | Aarav Agarwal | Initial project scoping and feature outline |
+| 2.0 | 2026-12-14 | Aarav Agarwal | Complete Yellow Diary BRD covering pan-India coverage, structured provider IDs, 3-tier maps, KYC verification, RBAC, DB schema, and API specs |
 
 ---
 
 ## 2. Executive Summary
 
-The **Local Service Provider Directory** is a full-stack, location-aware web platform designed to act as a digital "Yellow Pages" for verified local service providers—such as electricians, plumbers, carpenters, AC technicians, appliance repairers, and painters—across Madhya Pradesh.
+**Yellow Diary** is a full-stack, location-aware web platform designed to act as a modern digital "Yellow Pages" for local service providers—such as electricians, plumbers, carpenters, AC repair technicians, appliance repairers, painters, cleaners, mechanics, RO water purifier technicians, and pest control specialists—across **all 36 Indian States & Union Territories and 94 major cities**.
 
-Operating across 55 districts and 428 tehsils through a vast network of over 53,000 kiosks, MPOnline serves as Madhya Pradesh's primary digital citizen services ecosystem. Extending this trusted digital footprint to everyday local utility services solves a major gap in citizen convenience: finding reliable, nearby, and background-verified tradespeople without relying on word-of-mouth or unvetted classifieds.
-
-The platform combines **interactive map-based discovery** (Leaflet / Google Maps API), **high-performance geospatial queries in Python** (FastAPI + PostgreSQL/PostGIS), a **transparent community rating and review system**, and a **strict administrative "Verified" badge workflow** to ensure safety, accountability, and trust for both urban and semi-urban citizens across Madhya Pradesh.
+Citizens often face friction when hiring local home and technical professionals: unorganized discovery, unverified tradespeople, unclear pricing, and lack of trustworthy reviews. Yellow Diary solves this by combining:
+- **Cascading State → City Search & Multi-Faceted Filtering**
+- **3-Tier Hierarchical Interactive Maps** (Leaflet + OpenStreetMap: All India → State → City) and **Immersive Fullscreen Live ETA View**
+- **Structured, Indexed Provider IDs** (`<STATE>-<CITY>-<CATEGORY>-<SEQ>`, e.g., `MP-BPL-ELEC-0001`)
+- **Transparent Community Ratings & Reviews** with Bayesian weighted scoring
+- **Admin-Controlled Verification & Private KYC Workflow**
+- **Site-Wide Light & Dark Mode UI**
 
 ---
 
 ## 3. Business Background & Problem Statement
 
-Citizens across Madhya Pradesh—especially in rapidly growing urban centers (Bhopal, Indore, Jabalpur, Gwalior, Ujjain) and tier-2/tier-3 towns—face recurring friction when hiring local home and technical service providers:
-
-| Current Problem | Impact on Citizens & Providers | How This Platform Solves It |
+| Current Problem | Impact on Citizens & Providers | How Yellow Diary Solves It |
 | :--- | :--- | :--- |
-| **Unorganized Discovery** | Citizens rely on informal word-of-mouth or outdated local directories; urgent repairs (e.g., power failure, water leakage) cause long delays. | Provides instant, radius-based geolocation search and an interactive map displaying nearby providers filtered by service category. |
-| **Trust & Safety Deficit** | Inviting unverified technicians into homes poses security, overcharging, and workmanship risks. | Implements a formal **"Verified" Badge** granted only after KYC/identity and skill-document verification by platform administrators. |
-| **Lack of Quality Transparency** | No standardized mechanism exists to compare past workmanship, punctuality, or pricing fairness. | Introduces a moderated 5-star rating and review system with weighted scoring to highlight consistently reliable professionals. |
-| **Low Digital Visibility for Skilled Workers** | Skilled local electricians and plumbers lack affordable digital storefronts to reach nearby customers. | Offers a free, easy-to-use self-registration portal where providers manage their service area, working hours, contact info, and credentials. |
+| **Unorganized Discovery** | Citizens rely on word-of-mouth or unvetted classifieds; urgent repairs (power failure, water leaks) cause delays. | Provides instant cascading State → City search, radius filtering, bounding-box map search, and direct Call/WhatsApp links. |
+| **Trust & Safety Deficit** | Inviting unverified technicians into homes poses safety, overcharging, and workmanship risks. | Implements an admin-controlled **Verified** badge (`UNVERIFIED`, `PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `REVOKED`) backed by private KYC document review. |
+| **Lack of Quality Transparency** | No standardized way to compare workmanship, punctuality, or visiting charges. | Introduces a moderated 1–5 star review system with tags, provider replies, and Bayesian weighted scoring alongside transparent visiting charges in INR. |
+| **Low Digital Visibility for Skilled Workers** | Local technicians lack affordable digital storefronts to reach nearby customers. | Offers a free self-service provider portal with GPS onboarding, availability toggles (`Available`, `Busy`, `On Leave`), and review management. |
 
 ---
 
 ## 4. Business Objectives & Success Metrics (KPIs)
 
-*Note: Target figures below represent proposed pilot benchmarks for an initial rollout in 2–3 major MP cities (e.g., Bhopal, Indore, Jabalpur) and require stakeholder validation prior to state-wide scaling.*
-
-| Objective | Key Performance Indicator (KPI) | Proposed Target |
+| Objective | Key Performance Indicator (KPI) | Target |
 | :--- | :--- | :--- |
-| **Fast Local Discovery** | Average time to find and contact a provider | $< 60$ seconds |
-| **Geospatial Search Speed** | P95 API response time for radius-based spatial queries | $< 200$ ms |
-| **High Trust & Verification** | Percentage of active listed providers holding a "Verified" badge | $\ge 70\%$ within 3 months of launch |
-| **Verification Turnaround** | Average admin review time for KYC verification requests | $< 48$ business hours |
-| **Search Relevance** | Zero-result search rate within major urban districts | $< 5\%$ |
-| **Community Engagement** | Review submission rate per completed contact/inquiry | $\ge 25\%$ |
+| **Fast Local Discovery** | Average time to find and contact a service provider | $< 60$ seconds |
+| **Fast Indexed Search** | P95 API response time for filtered directory & `provider_code` queries | $< 200$ ms |
+| **High Trust & Verification** | Verified badge lifecycle enforcement with 12-month expiry checks | $100\%$ admin-controlled |
+| **Zero-Spam Review Integrity** | Duplicate review and self-review prevention | $100\%$ enforced in backend |
+| **Pan-India Geographic Coverage** | Coverage across Indian States/UTs and major cities | $36$ States/UTs, $94$ cities |
+| **Cross-Device Usability** | Responsive mobile-first UI with Light and Dark mode support | Desktop, tablet & mobile |
 
 ---
 
 ## 5. Stakeholders & Role-Based Access Control (RBAC)
 
 ### 5.1 Stakeholder Profiles
-1. **Citizen (Guest / Registered User):** Searches for local service providers by category and location, views map pins and profiles, contacts providers, and submits ratings/reviews (registration required to post reviews).
-2. **Service Provider:** Registers on the platform, creates and updates their business profile, pins their service location/radius, uploads KYC documents to apply for the "Verified" badge, and responds to customer reviews.
-3. **Verification Officer / Moderator (Admin):** Reviews pending provider KYC submissions, approves or rejects "Verified" badge applications, moderates flagged reviews, and manages service categories.
-4. **Super Administrator:** Manages system-wide configuration, admin accounts, district/tehsil master data, and audit logs.
+1. **Guest (Unauthenticated Visitor):** Browses categories, searches providers, explores the 3-tier map, views profiles and reviews, and sees masked provider phone numbers.
+2. **Citizen (Registered User):** Logs in to reveal full provider contact numbers, call/WhatsApp directly, submit and edit their own reviews with tags, and flag inappropriate reviews.
+3. **Service Provider:** Registers, creates/edits their business profile with GPS coordinates, toggles live availability, replies to customer reviews, and uploads KYC documents to apply for verification.
+4. **Admin / Super Admin:** Reviews KYC submissions via 5-minute signed URLs, approves/rejects/revokes verified badges, runs badge expiry checks, moderates flagged reviews, manages service categories, views Recharts analytics, and inspects immutable audit logs.
 
 ### 5.2 Permission Matrix
 
-| Module / Action | Guest | Registered Citizen | Service Provider | Verification Admin | Super Admin |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Search & View Providers on Map | Yes | Yes | Yes | Yes | Yes |
-| View Contact Number / Call Provider | Limited (Masked) | Yes | Yes | Yes | Yes |
-| Submit / Edit Own Reviews & Ratings | No | Yes | No | No | Yes |
-| Flag Inappropriate Reviews | No | Yes | Yes (Own Profile) | Yes | Yes |
-| Create / Edit Provider Business Profile | No | No | Yes (Own) | Yes (Any) | Yes |
-| Upload KYC Documents for Verification | No | No | Yes (Own) | No | No |
-| Approve / Reject / Revoke "Verified" Badge | No | No | No | Yes | Yes |
-| Moderate / Delete Flagged Reviews | No | No | No | Yes | Yes |
-| Manage Categories & MP District Data | No | No | No | No | Yes |
-| View Audit Logs & System Analytics | No | No | No | Read-Only | Full |
+| Module / Action | Guest | Citizen | Service Provider | Admin / Super Admin |
+| :--- | :---: | :---: | :---: | :---: |
+| Search & View Providers on List / 3-Tier Map | Yes | Yes | Yes | Yes |
+| View Full Contact Number / Call / WhatsApp | No (Masked) | Yes | Yes | Yes |
+| Submit / Edit Own Reviews & Tags | No | Yes | No | No |
+| Flag Inappropriate Reviews | No | Yes | Yes | Yes |
+| Create / Edit Provider Business Profile | No | No | Yes (Own) | No |
+| Toggle Availability (`Available`/`Busy`/`On Leave`) | No | No | Yes (Own) | No |
+| Post Public Reply to Customer Review | No | No | Yes (Own) | No |
+| Upload KYC Documents for Verification | No | No | Yes (Own) | No |
+| Approve / Reject / Revoke "Verified" Badge | No | No | No | Yes |
+| Moderate / Soft-Delete Flagged Reviews | No | No | No | Yes |
+| Manage Service Categories & View Audit Logs | No | No | No | Yes |
 
 ---
 
@@ -91,94 +92,84 @@ Citizens across Madhya Pradesh—especially in rapidly growing urban centers (Bh
 
 ### Module A: Authentication & User Management
 
-* **FR-001 – User Registration & Role Selection**
-  * **Description:** Users can register as either a *Citizen* or a *Service Provider* using email/mobile number and password.
-  * **Validation:** Mobile number must follow Indian 10-digit format (`^[6-9]\d{9}$`); password must be at least 8 characters with uppercase, lowercase, number, and special character.
-  * **Acceptance Criteria:** Account is created with a securely hashed password (bcrypt/Argon2), and a JWT access/refresh token pair is issued upon login.
-* **FR-002 – Role-Based Session & JWT Authentication**
-  * **Description:** Stateless authentication using short-lived JWT access tokens (30 mins) and HTTP-only refresh tokens (7 days).
-  * **Acceptance Criteria:** Protected endpoints return `401 Unauthorized` without a valid token and `403 Forbidden` if the user's role lacks permission.
+* **FR-001 – User Registration & Password Complexity**
+  * **Description:** Users register as `CITIZEN` or `PROVIDER` using full name, email, 10-digit Indian mobile number, and password.
+  * **Validation:** Mobile number must match `^(?:\+91[\-\s]?)?[6-9]\d{9}$`; password must be at least 8 characters and contain uppercase, lowercase, digit, and special character.
+  * **Acceptance Criteria:** Account is stored with a `bcrypt` salted hash; duplicate email or phone returns `409 Conflict`.
+* **FR-002 – JWT Access & Refresh Token Authentication**
+  * **Description:** Stateless authentication using HS256 JWT access tokens and 7-day refresh tokens (`/api/v1/auth/refresh`).
+  * **Acceptance Criteria:** Protected endpoints return `401 Unauthorized` without a valid access token and `403 Forbidden` if the user's role lacks permission.
 
 ---
 
-### Module B: Service Provider Onboarding & Profile Management
+### Module B: Service Provider Onboarding, Structured IDs & Profile Management
 
-* **FR-003 – Provider Profile Creation**
-  * **Description:** Service providers create a structured profile containing Business/Individual Name, Primary & Secondary Service Categories (e.g., Electrician, Plumber, AC Repair), Experience (years), Service Description, Base Visiting Charge (INR), Working Hours, District/Tehsil, Pin Code, and exact GPS Coordinates (`latitude`, `longitude`).
-  * **Business Rule:** A provider's location can be set either by dropping a pin on the interactive map, using browser GPS, or geocoding their street address.
-  * **Acceptance Criteria:** Profile is stored in PostgreSQL with a valid PostGIS `GEOGRAPHY(POINT, 4326)` geometry.
+* **FR-003 – Provider Profile Creation & Structured `provider_code`**
+  * **Description:** Providers create a profile with Business Name, Service Category, Experience (years), Description, Visiting Charge (INR), Working Hours, State/UT, City, District, Pincode (6 digits), Street Address, Locality, and GPS Coordinates (`latitude`, `longitude`).
+  * **Structured ID Rule:** Every provider is automatically assigned a unique, indexed code: `<STATE>-<CITY>-<CATEGORY>-<SEQ>` (e.g., `MP-BPL-ELEC-0001`, `MH-MUM-PLMB-0001`).
+  * **Location Selection:** Providers can use **Use Current GPS Location** (browser geolocation + best-effort Nominatim reverse geocoding), pick a State → Major City preset, or click directly on the embedded Leaflet map.
+  * **Acceptance Criteria:** Profile is accessible via both `/providers/{id}` and `/providers/{provider_code}`.
 * **FR-004 – Availability Toggle**
-  * **Description:** Providers can toggle their live status (`Available`, `Busy`, `On Leave`) to prevent unnecessary customer calls.
-  * **Acceptance Criteria:** Updating status immediately reflects on search cards and map popups.
+  * **Description:** Providers toggle live status (`AVAILABLE`, `BUSY`, `ON_LEAVE`) from their dashboard.
+  * **Acceptance Criteria:** Status updates immediately reflect on search cards, provider profiles, and map popups.
 
 ---
 
-### Module C: Geolocation Search & Interactive Map Integration
+### Module C: Cascading Search, Geolocation & 3-Tier Interactive Map
 
-* **FR-005 – Radius-Based Geolocation Search**
-  * **Description:** Citizens search for providers within a selectable radius (e.g., `2 km`, `5 km`, `10 km`, `25 km`) from their current browser location (`navigator.geolocation`) or a manually selected city/locality in Madhya Pradesh.
-  * **Business Rule:** Results must compute exact spherical distance in kilometers using PostGIS `ST_DWithin` and `ST_Distance`.
-  * **Acceptance Criteria:** Only active providers within the specified radius are returned, accompanied by exact distance (e.g., *"1.8 km away"*).
-* **FR-006 – Multi-Faceted Filtering & Sorting**
-  * **Description:** Users can combine spatial search with filters: Service Category, District/City, **"Verified Only" toggle**, Minimum Rating (e.g., 4+ stars), and Availability. Sorting options: *Nearest First*, *Highest Rated*, *Verified + Nearest* (default composite ranking).
-  * **Acceptance Criteria:** Filters execute in a single indexed SQL query without full table scans.
-* **FR-007 – Interactive Map View & Bounding-Box Search**
-  * **Description:** Display search results simultaneously as a list and as clustered pins on an interactive map (Leaflet with OpenStreetMap tiles, or Google Maps JS API).
-  * **Interaction:** Clicking a map pin opens a summary card (Name, Category, Rating, Verified Badge, Distance, "View Profile" button). Moving/zooming the map triggers a *"Search This Area"* button that queries providers within the visible bounding box (`ST_MakeEnvelope`).
-  * **Acceptance Criteria:** Map pins differentiate **Verified Providers** (e.g., blue/green badge icon) from **Unverified Providers** (standard grey pin) and use marker clustering when $>20$ pins overlap.
-
----
-
-### Module D: "Verified" Badge Logic & KYC Workflow
-
-The **"Verified" Badge** is a core trust mechanism and must not be self-assigned.
-
-* **FR-008 – Verification Application Submission**
-  * **Description:** A registered Service Provider submits a verification request by uploading:
-    1. Government-issued Photo ID (Masked Aadhaar / PAN / Voter ID / Driving License).
-    2. Proof of Address or MPOnline/Shop Establishment Registration (Gumasta License, if applicable).
-    3. Optional Trade Certificate (e.g., ITI certificate for electricians) and a live profile photograph.
-  * **Validation:** Allowed formats: `PDF`, `JPG`, `PNG`; maximum file size: `5 MB` per file.
-  * **Acceptance Criteria:** Files are stored in private object storage (never publicly accessible via raw URLs), and provider status changes from `UNVERIFIED` to `PENDING_VERIFICATION`.
-* **FR-009 – Admin Verification Review & State Machine**
-  * **Description:** Verification Officers review submitted documents in a dedicated admin queue via time-limited signed URLs.
-  * **Lifecycle States:**
-    * `UNVERIFIED` $\rightarrow$ Initial state upon registration.
-    * `PENDING_VERIFICATION` $\rightarrow$ Documents submitted, awaiting admin action.
-    * `VERIFIED` $\rightarrow$ Approved by admin; public **"MP Verified"** badge displayed on profile, search cards, and map pins; `verified_at` and `expires_at` (valid for 12 months) recorded.
-    * `REJECTED` $\rightarrow$ Admin provides mandatory rejection reason (e.g., *"Blurry ID document"*); provider can re-upload and re-apply.
-    * `REVOKED` $\rightarrow$ Badge stripped by admin due to fraud, expired credentials, or repeated severe customer complaints.
-  * **Acceptance Criteria:** Every state transition is logged in `audit_logs` with admin ID, timestamp, and reason.
-* **FR-010 – Automatic Badge Expiry & Re-Verification**
-  * **Description:** A scheduled background job checks `expires_at` daily. Providers receive a notification 15 days prior to expiry; if unrenewed past expiry, status automatically reverts to `UNVERIFIED`.
-  * **Acceptance Criteria:** Expired badges are never displayed to citizens.
+* **FR-005 – Cascading State → City Search & Multi-Faceted Filtering**
+  * **Description:** Both Homepage and Explore Services feature a cascading **State → City** selector (the City dropdown remains disabled until a State is chosen, then displays only major cities of that state).
+  * **Filters & Sorting:** Combine keyword (`q`, including `provider_code`), Category, State, City, Minimum Rating, **Verified Only**, Availability, Max Visiting Charge, and Radius (`2 km`, `5 km`, `10 km`, `25 km`, `50 km`). Sort by `highest_rated` (Bayesian `weighted_score`), `verified_first`, `lowest_charge`, or `nearest` (Haversine distance).
+  * **Acceptance Criteria:** Filters execute in database-backed REST queries with pagination (`page`, `limit`).
+* **FR-006 – 3-Tier Hierarchical Map View (`/explore?view=map`)**
+  * **Description:** Displays providers on an interactive Leaflet/OpenStreetMap canvas with three zoom tiers:
+    1. **India View (Default):** Shows 1 highest-rated provider per State/UT across all 36 states.
+    2. **State View:** Selecting a State smoothly zooms (`flyToBounds`), renders a raised animated state highlight (`yd-raised-zone`), and shows 1 top verified provider per major city.
+    3. **City View:** Selecting a City zooms to city scale (`zoom: 12`), renders a raised city highlight, and shows the top 30 providers distributed across city localities.
+  * **Bounding-Box & Clustering:** Panning/zooming surfaces a **"Search This Area"** button (`GET /api/v1/providers/bounds`), and dense views (`> 40` pins) automatically cluster into clickable count markers.
+* **FR-007 – Immersive Fullscreen Map & Live ETA**
+  * **Description:** On any provider profile, clicking **Enlarge Map & ETA** opens a full-viewport map portal with live GPS detection, animated dashed route line, Haversine distance (`km`), estimated arrival time (`ETA`), and a floating contact/details card.
 
 ---
 
-### Module E: Rating, Review & Trust System
+### Module D: "Verified" Badge & Private KYC Workflow
 
-* **FR-011 – Submit Rating & Review**
-  * **Description:** Authenticated Citizens can rate a provider from `1` to `5` stars and write a text review (max 500 characters) with optional tags (e.g., *Punctual*, *Fair Pricing*, *Quality Work*).
-  * **Business Rules:**
-    * A user can submit only **one active review per provider** (they may edit their existing review).
-    * Service providers **cannot** review their own profile.
-  * **Acceptance Criteria:** Submitting a review updates the provider's aggregate rating and review count atomically.
-* **FR-012 – Anti-Gaming Weighted Rating Calculation**
-  * **Description:** To prevent a brand-new provider with a single 5-star review from outranking an established provider with 50 reviews averaging 4.8 stars, sorting by "Highest Rated" uses a **Bayesian Weighted Average**:
+* **FR-008 – KYC Verification Request & Document Upload**
+  * **Description:** Providers submit a verification request with description, ID proof type, optional registration/reference number, and optional KYC files (`id_proof`, `address_proof`, `certificate`; `PDF`, `JPG`, `PNG`; max `5 MB` each) via `POST /api/v1/verification/upload`.
+  * **Acceptance Criteria:** Files are stored in `backend/private_kyc/` (never publicly exposed) and provider status transitions from `UNVERIFIED` to `PENDING_VERIFICATION`.
+* **FR-009 – Admin Verification Review, Signed URLs & State Machine**
+  * **Description:** Admins inspect uploaded documents via 5-minute HMAC-signed URLs and transition status:
+    * `UNVERIFIED` → Initial state upon profile creation.
+    * `PENDING_VERIFICATION` → Submitted for admin review.
+    * `VERIFIED` → Approved by admin; `verified_at` and `verification_expires_at` (+365 days) recorded.
+    * `REJECTED` → Rejected with mandatory admin remarks; provider can re-submit.
+    * `REVOKED` → Verified badge revoked by admin with mandatory remarks.
+  * **Acceptance Criteria:** Every decision writes an immutable entry to `audit_logs`.
+* **FR-010 – Badge Expiry Check**
+  * **Description:** Expired badges (`verification_expires_at < now`) are treated as `UNVERIFIED` on read and can be batch-expired via `POST /api/v1/admin/verifications/expire-check`.
+
+---
+
+### Module E: Ratings, Reviews & Trust System
+
+* **FR-011 – Submit, Tag & Edit Reviews**
+  * **Description:** Authenticated Citizens submit 1–5 star ratings, text comments (max 500 chars), and quick tags (*Punctual*, *Fair Pricing*, *Quality Work*, *Polite*, *Clean Execution*).
+  * **Business Rules:** One active review per citizen per provider (editable); self-reviews are blocked (`403 Forbidden`).
+* **FR-012 – Bayesian Weighted Rating Calculation**
+  * **Description:** Ranks providers fairly using:
     $$\text{Weighted Score} = \frac{v}{v + m} R + \frac{m}{v + m} C$$
-    Where $R$ = provider's average rating, $v$ = number of reviews for the provider, $m$ = minimum reviews threshold (e.g., `5`), and $C$ = platform-wide mean rating.
-  * **Acceptance Criteria:** Providers are ranked fairly, and both raw average (e.g., `4.7 ★`) and total review count (`(42 reviews)`) are displayed clearly.
-* **FR-013 – Provider Replies & Review Moderation**
-  * **Description:** Providers may post one public reply per review. Citizens or providers can flag abusive/spam reviews, which enter the Admin Moderation Queue for approval or soft-deletion.
-  * **Acceptance Criteria:** Soft-deleted reviews are excluded from the provider's aggregate rating recalculation.
+    where $R$ = provider average rating, $v$ = provider review count, $m = 5$ (minimum threshold), and $C$ = platform-wide mean rating.
+* **FR-013 – Provider Replies, Flagging & Moderation**
+  * **Description:** Providers can post one public reply per review (`PATCH /api/v1/reviews/{id}/reply`). Authenticated users can flag reviews (`POST /api/v1/reviews/{id}/flag`) for admin soft-deletion (`DELETE /api/v1/admin/reviews/{id}`), which excludes the review and recalculates ratings.
 
 ---
 
-### Module F: Admin Dashboard & Analytics
+### Module F: Admin Dashboard, Analytics & Theme
 
-* **FR-014 – Administrative Overview Dashboard**
-  * **Description:** Displays key operational metrics: Total Registered Providers, Pending Verifications, Verified vs. Unverified Ratio, District-wise Provider Distribution (across MP districts), and Flagged Reviews count.
-  * **Acceptance Criteria:** Admins can filter metrics by district and service category.
+* **FR-014 – Admin Analytics & Management**
+  * **Description:** Displays live KPIs (Total Providers, Verified Providers, Pending Verifications, Total Citizens, Total Reviews, Avg Platform Rating) and Recharts visualizations (by Category, City, Verification Status, Rating Distribution) with District and Category filters, plus dedicated pages for Verification Requests, Provider Management, Review Moderation, Category Management, and Audit Logs.
+* **FR-015 – Light & Dark Mode**
+  * **Description:** Site-wide class-based Light/Dark mode toggle in the navbar persisted in `localStorage` (`yd_theme`), including dark-mode-styled Leaflet popups and map tiles.
 
 ---
 
@@ -186,13 +177,12 @@ The **"Verified" Badge** is a core trust mechanism and must not be self-assigned
 
 | ID | Category | Requirement |
 | :--- | :--- | :--- |
-| **NFR-001** | **Performance** | Geolocation radius queries over 50,000 provider records must return in **$< 200$ ms** (P95) using PostGIS GiST spatial indexes. |
-| **NFR-002** | **Security & PII** | KYC documents must be encrypted at rest and served only to authorized Admins via short-lived (5-minute) pre-signed URLs. |
-| **NFR-003** | **Scalability** | Architecture must support horizontal scaling of stateless FastAPI workers and handle all 55 districts of Madhya Pradesh. |
-| **NFR-004** | **Usability & Mobile-First** | Responsive web design supporting mobile screens (360px+), as $>80\%$ of local service searches in India occur on smartphones. |
-| **NFR-005** | **Accessibility & Localization** | UI should follow WCAG 2.1 AA contrast standards and be architected for future **Hindi + English (Bilingual)** i18n support. |
-| **NFR-006** | **Data Integrity** | All coordinates must be validated against WGS84 bounds (Madhya Pradesh approximate bounding box: Lat $21.0^\circ\text{–}26.9^\circ\text{ N}$, Lon $74.0^\circ\text{–}82.8^\circ\text{ E}$). |
-| **NFR-007** | **Auditability** | All verification approvals, rejections, badge revocations, and review deletions must be immutably recorded in `audit_logs`. |
+| **NFR-001** | **Performance** | Composite indexes on `(category_id, city, district, verification_status, is_active)` and `provider_code` ensure fast directory queries. |
+| **NFR-002** | **Security & Privacy** | Passwords hashed with `bcrypt`; guest phone numbers masked; KYC files stored privately and served only via 5-minute signed JWT URLs. |
+| **NFR-003** | **Responsive Design** | Mobile-first responsive layout across desktop, tablet, and smartphone viewports. |
+| **NFR-004** | **Accessibility & Contrast** | High-contrast text, badges, and map popups in both Light and Dark themes. |
+| **NFR-005** | **Data Integrity** | Strict Pydantic v2 validation for coordinates (`-90..90`, `-180..180`), Indian phone numbers, 6-digit pincodes, and non-negative charges/experience. |
+| **NFR-006** | **Auditability** | Verification approvals, rejections, revocations, expirations, provider status updates, category creations, and review removals are logged in `audit_logs`. |
 
 ---
 
@@ -202,77 +192,48 @@ The **"Verified" Badge** is a core trust mechanism and must not be self-assigned
 
 ```mermaid
 flowchart TB
-    subgraph Client ["Frontend (React + TypeScript + Tailwind CSS)"]
+    subgraph Client ["Frontend (React 18 + TypeScript + Vite + Tailwind CSS)"]
         UI[Web App / Mobile Browser]
-        Map[Leaflet.js / Google Maps Component]
-        Geo[Browser Geolocation API]
+        Map[Leaflet + React-Leaflet 3-Tier & Fullscreen Maps]
+        Query[TanStack Query + Axios JWT Client]
     end
 
-    subgraph Backend ["Backend API (Python + FastAPI)"]
-        Auth[JWT Auth & RBAC Middleware]
-        SearchAPI[Geospatial Search Service]
-        ProviderAPI[Provider & KYC Service]
-        ReviewAPI[Ratings & Moderation Service]
+    subgraph Backend ["Backend API (Python 3.11+ / FastAPI)"]
+        Auth[PyJWT Auth + bcrypt + RBAC]
+        SearchAPI[Search, Bounds & 3-Tier Map Service]
+        ProviderAPI[Provider & Private KYC Service]
+        ReviewAPI[Ratings, Replies & Moderation Service]
     end
 
-    subgraph Data ["Data & Storage Layer"]
-        PG[(PostgreSQL + PostGIS)]
-        Redis[(Redis Cache / Rate Limiter)]
-        Storage[(MinIO / S3 Private Bucket<br/>KYC Docs & Photos)]
+    subgraph Data ["Persistence Layer"]
+        DB[(SQLite: yellow_diary.db\nSQLAlchemy 2.0 ORM)]
+        KYC[(Private KYC Storage\nbackend/private_kyc/)]
     end
 
-    subgraph External ["External Map & Geocoding Services"]
-        Tiles[OpenStreetMap Tiles / Google Maps API]
-        Geocoder[Nominatim / Google Geocoding API]
+    subgraph External ["External Map & Geocoding"]
+        OSM[OpenStreetMap Tiles]
+        Nominatim[Nominatim Reverse Geocoding]
     end
 
-    UI <-->|REST JSON / HTTPS| Auth
-    Map <-->|Map Tiles| Tiles
+    UI --> Query
+    Query <-->|REST JSON / Bearer JWT| Auth
     Auth --> SearchAPI & ProviderAPI & ReviewAPI
-    SearchAPI -->|GeoAlchemy2 / ST_DWithin| PG
-    SearchAPI <-->|Cache Hot Queries| Redis
-    ProviderAPI --> PG
-    ProviderAPI -->|Pre-signed Upload/Download| Storage
-    ProviderAPI <-->|Address to Lat/Lon| Geocoder
-    ReviewAPI --> PG
+    SearchAPI & ProviderAPI & ReviewAPI <--> DB
+    ProviderAPI <-->|5-min Signed FileResponse| KYC
+    Map <-->|Map Tiles| OSM
+    Map -.->|Best-Effort GPS Address Fill| Nominatim
 ```
 
-### 8.2 Recommended Technology Stack & Trade-off Analysis
+### 8.2 Technology Stack
 
-| Layer | Recommended Choice | Alternative Considered | Rationale |
-| :--- | :--- | :--- | :--- |
-| **Backend Framework** | **Python + FastAPI** | Django / Flask | Native async support, automatic OpenAPI/Swagger docs, Pydantic validation, and seamless integration with Python geospatial libraries. |
-| **Database & Spatial Engine** | **PostgreSQL + PostGIS + GeoAlchemy2** | MongoDB / SQLite + Haversine | PostGIS is the industry standard for relational + geospatial queries (`ST_DWithin`, `ST_Distance`, GiST indexes) without sacrificing ACID compliance. |
-| **Map Frontend** | **Leaflet.js + React-Leaflet + OpenStreetMap** *(Primary)* | **Google Maps JavaScript API** | **Leaflet + OSM** is 100% open-source and free (zero billing/API-key risk for an internship submission). **Google Maps API** is supported via an abstracted Map Adapter if MPOnline provides a commercial API key for production. |
-| **Geocoding** | **Nominatim (OSM) / Geopy** | Google Geocoding API | Free forward/reverse geocoding for Indian pin codes and MP cities during development; easily swappable in Python. |
-| **Frontend Stack** | **React + Vite + TypeScript + Tailwind CSS** | Next.js | Fast SPA development, rich ecosystem for map clustering (`leaflet.markercluster`), and clean component architecture. |
-| **File Storage** | **MinIO (S3-compatible) / Local Encrypted Storage** | Storing BLOBs in DB | Keeps PostgreSQL lightweight while enforcing private access to sensitive KYC documents. |
-
-### 8.3 Geolocation Query Implementation in Python (FastAPI + PostGIS)
-
-To guarantee high accuracy and fast spatial indexing, provider coordinates are stored as PostGIS `Geography(POINT, srid=4326)` (WGS84), where distance units are natively in meters:
-
-```python
-from geoalchemy2 import Geography
-from geoalchemy2.functions import ST_DWithin, ST_Distance, ST_GeogFromText
-from sqlalchemy import select
-
-# Example: Find verified providers within `radius_km` of user's (lat, lon)
-user_point = ST_GeogFromText(f"SRID=4326;POINT({user_lon} {user_lat})")
-
-query = (
-    select(
-        ServiceProvider,
-        (ST_Distance(ServiceProvider.location, user_point) / 1000.0).label("distance_km")
-    )
-    .where(
-        ServiceProvider.is_active == True,
-        ST_DWithin(ServiceProvider.location, user_point, radius_km * 1000)
-    )
-    .order_by("distance_km")
-)
-```
-*Note: Always pass coordinates to PostGIS in `(longitude, latitude)` order, whereas Leaflet/Google Maps accept `[latitude, longitude]`.*
+| Layer | Technology | Rationale |
+| :--- | :--- | :--- |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS | Fast SPA development, strict type safety, and responsive Light/Dark UI. |
+| **State & Forms** | TanStack Query, Axios, React Hook Form, Zod | Server-state caching/invalidation and schema-validated forms. |
+| **Maps & Charts** | Leaflet, React Leaflet, OpenStreetMap, Recharts | Zero-API-key interactive maps and live admin analytics charts. |
+| **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2 | Async-ready REST APIs, automatic OpenAPI docs (`/docs`), strict validation. |
+| **Database** | SQLite + SQLAlchemy 2.0 | Zero-config persistent local database with relational integrity and composite indexes. |
+| **Auth & Testing** | PyJWT, bcrypt, Pytest, HTTPX, Playwright | Secure token auth and full backend + headless browser E2E test coverage. |
 
 ---
 
@@ -282,31 +243,32 @@ query = (
 
 ```mermaid
 erDiagram
-    USERS ||--o| SERVICE_PROVIDERS : "registers as"
+    USERS ||--o| SERVICE_PROVIDERS : "owns"
     USERS ||--o{ REVIEWS : "writes"
-    USERS ||--o{ VERIFICATION_REQUESTS : "reviews (admin)"
-    SERVICE_CATEGORIES ||--o{ SERVICE_PROVIDERS : "categorizes"
-    MP_DISTRICTS ||--o{ SERVICE_PROVIDERS : "located in"
-    SERVICE_PROVIDERS ||--o{ VERIFICATION_REQUESTS : "submits"
-    SERVICE_PROVIDERS ||--o{ REVIEWS : "receives"
+    USERS ||--o{ VERIFICATION_REQUESTS : "reviews"
     USERS ||--o{ AUDIT_LOGS : "triggers"
+    SERVICE_CATEGORIES ||--o{ SERVICE_PROVIDERS : "categorizes"
+    SERVICE_PROVIDERS ||--o{ REVIEWS : "receives"
+    SERVICE_PROVIDERS ||--o{ VERIFICATION_REQUESTS : "submits"
 
     USERS {
-        uuid id PK
+        int id PK
         string full_name
-        string phone UK
         string email UK
+        string phone UK
         string password_hash
         enum role "CITIZEN | PROVIDER | ADMIN | SUPER_ADMIN"
         boolean is_active
-        timestamp created_at
+        datetime created_at
     }
 
     SERVICE_CATEGORIES {
         int id PK
         string name UK
         string slug UK
+        text description
         string icon_name
+        boolean is_active
     }
 
     MP_DISTRICTS {
@@ -318,21 +280,27 @@ erDiagram
     }
 
     SERVICE_PROVIDERS {
-        uuid id PK
-        uuid user_id FK
+        int id PK
+        string provider_code UK "STATE-CITY-CAT-SEQ"
+        int user_id FK,UK
         int category_id FK
-        int district_id FK
         string business_name
         text description
         int experience_years
-        decimal visiting_charge
-        string address_line
+        float visiting_charge
+        string phone
+        string address
+        string locality
+        string city
+        string district
+        string state "2-letter State/UT code"
         string pincode
-        geography location "PostGIS POINT(4326)"
-        enum verification_status "UNVERIFIED | PENDING | VERIFIED | REJECTED | REVOKED"
-        timestamp verified_at
-        timestamp verification_expires_at
+        float latitude
+        float longitude
         enum availability "AVAILABLE | BUSY | ON_LEAVE"
+        enum verification_status "UNVERIFIED | PENDING_VERIFICATION | VERIFIED | REJECTED | REVOKED"
+        datetime verified_at
+        datetime verification_expires_at
         float avg_rating
         int review_count
         float weighted_score
@@ -340,116 +308,87 @@ erDiagram
     }
 
     VERIFICATION_REQUESTS {
-        uuid id PK
-        uuid provider_id FK
+        int id PK
+        int provider_id FK
+        text description
+        string reference_number
         string id_proof_type
-        string id_proof_url
-        string address_proof_url
-        string certificate_url
-        enum status "PENDING | APPROVED | REJECTED"
-        uuid reviewed_by FK
+        string id_proof_path
+        string address_proof_path
+        string certificate_path
+        enum status "PENDING_VERIFICATION | VERIFIED | REJECTED | REVOKED"
+        int reviewed_by FK
         text admin_remarks
-        timestamp submitted_at
-        timestamp reviewed_at
+        datetime submitted_at
+        datetime reviewed_at
     }
 
     REVIEWS {
-        uuid id PK
-        uuid provider_id FK
-        uuid citizen_id FK
+        int id PK
+        int provider_id FK
+        int citizen_id FK
         int rating "1-5"
         text comment
+        string tags
         text provider_reply
+        datetime replied_at
         boolean is_flagged
         boolean is_deleted
-        timestamp created_at
+        datetime created_at
     }
 
     AUDIT_LOGS {
-        uuid id PK
-        uuid actor_id FK
+        int id PK
+        int actor_id FK
         string action
         string target_entity
-        uuid target_id
-        jsonb metadata
-        timestamp created_at
+        int target_id
+        text details
+        datetime created_at
     }
 ```
 
 ### 9.2 Key Indexing Strategy
-* **Spatial Index:** `CREATE INDEX idx_providers_location ON service_providers USING GIST (location);` — essential for sub-200ms radius and bounding-box queries.
-* **Composite Filter Index:** `(category_id, verification_status, is_active)` — optimizes filtered directory browsing.
-* **Unique Review Constraint:** `UNIQUE (provider_id, citizen_id)` on `reviews` — prevents duplicate rating spam.
+- **`ix_service_providers_provider_code`**: Unique index on `provider_code` for instant lookup by structured ID.
+- **`idx_provider_fast_search`**: Composite index on `(category_id, city, district, verification_status, is_active)` for fast filtered directory queries.
+- **Individual Indexes**: `users.email`, `users.phone`, `service_providers.state`, `service_providers.city`, `service_providers.locality`, `reviews.provider_id`, `reviews.citizen_id`.
 
 ---
 
-## 10. REST API Specification
+## 10. REST API Specification (`/api/v1`)
 
-| Method | Endpoint | Access Role | Description |
+| Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/register` | Public | Register a new Citizen or Service Provider account. |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate user and return JWT access/refresh tokens. |
-| `GET` | `/api/v1/providers/search` | Public | **Core Geolocation Endpoint.** Query params: `lat`, `lon`, `radius_km`, `category_id`, `district_id`, `verified_only`, `min_rating`, `sort_by`. |
-| `GET` | `/api/v1/providers/bounds` | Public | Bounding-box search for map pan/zoom (`min_lat`, `max_lat`, `min_lon`, `max_lon`). |
-| `GET` | `/api/v1/providers/{id}` | Public | Fetch full provider profile, verification status, distance, and paginated reviews. |
-| `POST` | `/api/v1/providers` | Provider | Create provider profile with address & GPS coordinates. |
-| `PATCH` | `/api/v1/providers/{id}` | Provider (Owner) | Update profile details, service charges, or availability status. |
-| `POST` | `/api/v1/providers/{id}/verify` | Provider (Owner) | Upload KYC documents (multipart/form-data) to request the "Verified" badge. |
-| `GET` | `/api/v1/admin/verifications` | Admin | List pending KYC verification requests with pre-signed document URLs. |
-| `PATCH` | `/api/v1/admin/verifications/{req_id}` | Admin | Approve (`VERIFIED`), reject (`REJECTED`), or revoke (`REVOKED`) a provider's badge with remarks. |
-| `POST` | `/api/v1/providers/{id}/reviews` | Citizen | Submit a 1–5 star rating and review. |
-| `PATCH` | `/api/v1/reviews/{id}/reply` | Provider (Owner) | Post an official response to a citizen's review. |
-| `POST` | `/api/v1/reviews/{id}/flag` | Citizen / Provider | Flag an abusive or fraudulent review for admin moderation. |
-| `GET` | `/api/v1/meta/categories` | Public | Fetch list of service categories (Electrician, Plumber, etc.). |
-| `GET` | `/api/v1/meta/districts` | Public | Fetch list of all 55 Madhya Pradesh districts with center coordinates. |
+| `POST` | `/api/v1/auth/register` | Public | Register Citizen or Provider with password complexity & Indian phone validation. |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate and receive JWT `access_token` & `refresh_token`. |
+| `POST` | `/api/v1/auth/refresh` | Public | Exchange `refresh_token` for a new token pair. |
+| `GET` | `/api/v1/auth/me` | Authenticated | Fetch current user profile. |
+| `GET` | `/api/v1/categories` | Public | List active categories with live `provider_count`. |
+| `GET` | `/api/v1/meta/states` | Public | List all 36 Indian States & Union Territories. |
+| `GET` | `/api/v1/meta/cities` | Public | List 94 major cities (optional `?state=` filter). |
+| `GET` | `/api/v1/meta/districts` | Public | List 55 MP districts with center coordinates. |
+| `GET` | `/api/v1/providers` | Public / Optional | Paginated search (`q`, `category_id`, `state`, `city`, `radius_km`, `verified_only`, `sort_by`, etc.). |
+| `GET` | `/api/v1/providers/bounds` | Public / Optional | Bounding-box map search (`min_lat`, `max_lat`, `min_lon`, `max_lon`). |
+| `GET` | `/api/v1/providers/map-hierarchy` | Public / Optional | 3-tier map pins (India / State / City) with all search filters. |
+| `GET` | `/api/v1/providers/{provider_ref}` | Public / Optional | Fetch provider by numeric `id` or structured `provider_code` (masks phone for guests). |
+| `POST` | `/api/v1/providers` | Provider | Create provider profile with auto-generated `provider_code`. |
+| `PATCH` | `/api/v1/providers/{id}` | Provider (Owner) | Update own provider profile. |
+| `GET/POST` | `/api/v1/providers/{provider_ref}/reviews` | Public / Citizen | List reviews or submit 1–5 star review with tags. |
+| `PATCH/DELETE` | `/api/v1/reviews/{id}` | Citizen (Owner) / Admin | Edit or soft-delete review and recalculate ratings. |
+| `PATCH` | `/api/v1/reviews/{id}/reply` | Provider (Owner) | Post public reply to a customer review. |
+| `POST` | `/api/v1/reviews/{id}/flag` | Authenticated | Flag review for admin moderation. |
+| `POST` | `/api/v1/verification/upload` | Provider | Upload KYC documents (`PDF/JPG/PNG`, max `5 MB`) and request verification. |
+| `GET` | `/api/v1/admin/verifications` | Admin | List verification requests with 5-minute signed KYC document URLs. |
+| `PATCH` | `/api/v1/admin/verifications/{id}` | Admin | Approve (`VERIFIED`), reject (`REJECTED`), or revoke (`REVOKED`) badge. |
+| `GET` | `/api/v1/admin/dashboard` | Admin | Platform KPIs and Recharts analytics (optional `district`, `category_id` filters). |
+| `GET` | `/api/v1/admin/audit-logs` | Admin | View immutable administrative audit logs. |
 
 ---
 
-## 11. Security, Privacy & Compliance
+## 11. Acceptance Criteria & Definition of Done
 
-1. **KYC Data Protection (DPDP Act Alignment):** Identity documents (Aadhaar/PAN) must never be exposed in public API responses or stored in public static folders. Aadhaar numbers collected for verification should be masked (displaying only the last 4 digits).
-2. **Contact Number Privacy:** Guest (unauthenticated) users see masked phone numbers (e.g., `+91 98XXX-XX412`) to prevent automated scraping; logged-in citizens can click *"Show Number"* (rate-limited to 20 reveals/hour per user).
-3. **API Rate Limiting:** Redis-backed rate limiting on authentication (`/login`) and geospatial search endpoints to prevent brute-force attacks and scraping.
-4. **Input Validation & SQL Injection Prevention:** Strict Pydantic v2 schemas for all payloads and parameterized SQLAlchemy/GeoAlchemy2 queries.
-
----
-
-## 12. Project Scope & Internship Implementation Roadmap
-
-### 12.1 MVP vs. Phase 2 Scope
-
-| Feature Area | MVP Scope (Final Internship Submission) | Phase 2 (Post-Internship Enhancements) |
-| :--- | :--- | :--- |
-| **Geolocation & Maps** | PostGIS radius search, Leaflet/OSM interactive map, marker clustering, district filters. | Live route directions, real-time provider GPS tracking, Google Maps API hybrid fallback. |
-| **Verification** | Manual KYC document upload, Admin Approval Queue, "Verified" badge lifecycle & audit log. | Automated Aadhaar/DigiLocker e-KYC API integration, automated OCR document checks. |
-| **Ratings & Reviews** | 1–5 star ratings, text reviews, Bayesian weighted sorting, provider replies, admin moderation. | Photo uploads in reviews, "Verified Booking" badge on reviews. |
-| **Communication** | Direct Click-to-Call / WhatsApp deep link (`wa.me`). | In-app real-time chat and direct appointment booking/payment via MPOnline gateway. |
-
-### 12.2 Realistic 4-Week Execution Plan (Solo Intern)
-
-* **Week 1 – Foundation & Database:** Set up FastAPI project structure, Docker Compose (PostgreSQL + PostGIS + Redis), Alembic migrations, seed 55 MP districts and core service categories, implement JWT Auth & RBAC.
-* **Week 2 – Geolocation Engine & Provider APIs:** Build Provider CRUD, PostGIS spatial queries (`ST_DWithin`, bounding box, composite ranking), and KYC file upload + Admin Verification Workflow.
-* **Week 3 – Ratings System & Frontend UI:** Implement Rating/Review APIs with Bayesian scoring; build React + Tailwind frontend with interactive Leaflet map, custom Verified/Unverified pins, search filters, Provider Dashboard, and Admin Verification Panel.
-* **Week 4 – Testing, Polish & Final Submission:** Write Pytest unit/integration tests (especially for spatial accuracy and RBAC), populate realistic demo data across Bhopal, Indore, and Jabalpur, deploy demo instance, and finalize documentation/presentation.
-
----
-
-## 13. Risks & Mitigation Strategies
-
-| Risk | Severity | Mitigation |
-| :--- | :---: | :--- |
-| **Inaccurate GPS Pins / Geocoding in Rural MP** | High | Allow providers to manually drag and drop a map pin on their exact shop/locality during onboarding rather than relying solely on address geocoding. |
-| **Fake Reviews / Rating Manipulation** | Medium | Enforce 1 review per citizen per provider, block self-reviews, apply Bayesian weighted scoring, and provide a review-flagging queue for admins. |
-| **Google Maps API Billing Overruns** | Medium | Default to **Leaflet.js + OpenStreetMap** (free & open-source) for the MVP, keeping the map layer modular so Google Maps can be swapped in if MPOnline supplies a production key. |
-| **Stale / Inactive Provider Listings** | Medium | Implement a 12-month badge expiry and an availability toggle so inactive providers are automatically down-ranked. |
-
----
-
-## 14. Acceptance Criteria & Definition of Done
-
-The final internship submission will be considered complete when:
-1. A citizen can open the web app, allow location access (or pick a city like Bhopal/Indore), select a category (e.g., *Electrician*), set a `5 km` radius, and view accurate nearby providers on both the **list view** and **interactive map** with exact distances.
-2. A service provider can register, pin their location on the map, and upload KYC documents to enter the `PENDING_VERIFICATION` state.
-3. An Admin can log in, inspect the uploaded KYC document, approve the provider, and verify that the **"Verified" badge** immediately appears on the provider's profile and map pin (and works with the *"Verified Only"* filter).
-4. A logged-in citizen can submit a rating and review, which accurately recalculates the provider's average rating and weighted score, while blocking duplicate reviews.
-5. All API endpoints are documented via FastAPI Swagger UI (`/docs`) and pass automated Pytest checks for geospatial accuracy and RBAC security.
+1. **Cascading Discovery**: Users can select a State and City on Homepage or Explore, filter by category/rating/verified/charge/radius, and view matching providers with structured `provider_code` badges.
+2. **3-Tier & Fullscreen Maps**: Users can browse India → State → City tiers on Map View, zoom/pan freely, trigger **"Search This Area"**, and open **Enlarge Map & ETA** for live GPS distance and ETA.
+3. **Privacy & Reviews**: Guests see masked phone numbers; logged-in citizens can call/WhatsApp, submit/edit tagged reviews, and flag reviews; providers can reply to reviews and capture GPS coordinates.
+4. **Admin & Verification**: Admins can inspect private KYC documents via signed URLs, approve/reject/revoke badges, moderate reviews, manage categories, and view analytics & audit logs.
+5. **Automated Verification**: Backend Pytest suite (`7 passed`), frontend TypeScript/Vite build, and Playwright headless Chromium E2E suite (`8 passed`) all pass cleanly.

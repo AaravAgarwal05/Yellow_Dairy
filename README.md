@@ -155,6 +155,35 @@ npm run dev
 
 ---
 
+## Share Publicly via Cloudflare Tunnel (Optional)
+
+After both the backend (`:8000`) and frontend (`:5173`) are running locally, you can expose them to the internet with free **Cloudflare Quick Tunnels** (no Cloudflare account required):
+
+1. **Install `cloudflared`** (one-time, Linux x86_64):
+   ```bash
+   mkdir -p ~/.local/bin
+   curl -fsSL -o ~/.local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+   chmod +x ~/.local/bin/cloudflared
+   ```
+
+2. **Ensure Vite API Proxy is used** in `frontend/.env` (already configured in `vite.config.ts` with `allowedHosts: true`):
+   ```env
+   VITE_API_BASE_URL=/api/v1
+   ```
+
+3. **Start Cloudflare Tunnels** in separate terminals:
+   ```bash
+   # Public Frontend URL (automatically proxies /api/v1 to :8000)
+   ~/.local/bin/cloudflared tunnel --url http://127.0.0.1:5173
+
+   # Optional: Public Backend / Swagger Docs URL
+   ~/.local/bin/cloudflared tunnel --url http://127.0.0.1:8000
+   ```
+
+Cloudflare will print `https://<random-subdomain>.trycloudflare.com` URLs that anyone on the internet can open.
+
+---
+
 ## Demo Credentials (Development Only)
 
 All seeded providers and accounts are demonstration data for Madhya Pradesh (Bhopal, Indore, Jabalpur, Gwalior, Ujjain, Sagar). Do not use these credentials in production.
