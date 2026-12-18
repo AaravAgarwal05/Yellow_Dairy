@@ -16,13 +16,15 @@ flowchart TB
 
     subgraph Backend ["FastAPI Backend (/api/v1)"]
         Auth["Auth & RBAC Dependencies (PyJWT + bcrypt)"]
-        Routes["API Routers (auth, providers, reviews, verification, admin, meta)"]
-        Services["Domain Services (provider_service, rating_service)"]
-        Geo["Geo & Code Utils (Haversine, Provider Code Generator)"]
+        Routes["API Routers (auth, providers, reviews, verification, admin, meta, ai)"]
+        Services["Domain Services (provider_service, rating_service, ai_service)"]
+        Geo["Geo & Core Utils (Haversine, Provider Code, Redis Cache, Rate Limiter)"]
     end
 
-    subgraph Storage ["Persistence Layer"]
-        DB[("SQLite (yellow_diary.db)\nSQLAlchemy 2.0 ORM")]
+    subgraph Storage ["Persistence & AI Layer"]
+        DB[("PostgreSQL 16 / SQLite\nSQLAlchemy 2.0 ORM")]
+        Redis[("Redis 7\nCache & Rate Limits")]
+        Ollama["Ollama Local LLM\n(qwen2.5:3b)"]
         KYC["Private KYC Directory\n(backend/private_kyc/)"]
     end
 

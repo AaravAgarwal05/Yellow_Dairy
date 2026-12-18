@@ -21,5 +21,5 @@ Welcome to the **Yellow Diary** technical documentation. This directory provides
 
 - **Application Name**: Yellow Diary (*Find Trusted Local Services Near You.*)
 - **Coverage**: All 36 Indian States/UTs, 94 major cities, 55 MP districts, and 10 core service categories.
-- **Architecture**: Modular Monolith — React 18 + TypeScript + Vite SPA communicating via REST/JSON with a FastAPI + SQLAlchemy 2.0 + SQLite backend.
+- **Architecture**: Modular Monolith — React 18 + TypeScript + Vite + Framer Motion SPA communicating via REST/JSON with a FastAPI + SQLAlchemy 2.0 backend (PostgreSQL 16 in Docker / SQLite locally), Redis 7 caching/rate-limiting, and local Ollama (`qwen2.5:3b`) AI inference.
 - **Interactive API Docs**: Available at `http://localhost:8000/docs` (Swagger UI) and `http://localhost:8000/redoc` when the backend is running.

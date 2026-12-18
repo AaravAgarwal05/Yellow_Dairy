@@ -1,6 +1,6 @@
 # Database Schema — Yellow Diary
 
-Yellow Diary uses **SQLite** (`backend/yellow_diary.db`) with **SQLAlchemy 2.0 ORM** and SQLite foreign-key enforcement (`PRAGMA foreign_keys=ON`).
+Yellow Diary uses **PostgreSQL 16** (in Docker Compose) or **SQLite** (`backend/yellow_diary.db` for local dev) with **SQLAlchemy 2.0 ORM** and foreign-key enforcement (`PRAGMA foreign_keys=ON` for SQLite). Redis 7 is used for API/AI caching (`providers:*`, `ai:*`) and per-IP rate limiting (`rl:*`).
 
 ---
 

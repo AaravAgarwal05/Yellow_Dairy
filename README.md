@@ -22,12 +22,14 @@ Comprehensive A-to-Z technical documentation is available in [`docs/`](./docs/RE
 
 ## Features
 
-- **Public Service Discovery**: Search providers by name, service category, city, or locality; filter by rating, verification status, availability, and visiting charge; sort by highest rated, lowest charge, verified first, or nearest distance.
-- **Interactive Map (Leaflet + OpenStreetMap)**: Toggle between list and map views, distinguish verified vs. unverified providers, inspect popups, use browser geolocation, or fall back to manual MP city selection.
-- **Provider Profiles & Direct Contact**: View experience, visiting charges in INR, working hours, map location, and contact providers directly via phone (`tel:`) or WhatsApp (`wa.me`).
-- **Ratings & Reviews**: Authenticated citizens can submit 1–5 star reviews (max 500 chars), edit their own reviews, and see real-time average and Bayesian weighted rating recalculations.
-- **Provider Dashboard**: Service providers can register, create/edit their business profile, pick coordinates on an interactive map, update availability (`Available`, `Busy`, `On Leave`), and submit verification requests.
-- **Admin Dashboard & Verification**: Admins can view live platform statistics and Recharts analytics, approve or reject provider verification requests, manage provider active/verification statuses, and moderate reviews.
+- **AI Smart Search, Review Insights & Safety Triage (Local Ollama `qwen2.5:3b`)**: Natural-language Smart Search (default on Home & Explore), **"What Citizens Say"** AI review summaries with sentiment breakdown on provider profiles, and **Pre-Visit Issue Triage & Safety Tips** with urgency scoring and `112` emergency guidance—backed by Redis caching, per-IP rate limiting, and deterministic heuristic fallbacks.
+- **Public Service Discovery**: Search providers across all 36 Indian States/UTs and 94 major cities by name, service category, state, city, or locality; filter by rating, verification status, availability, radius, and visiting charge; sort by highest rated, lowest charge, verified first, or nearest distance.
+- **Interactive 3-Tier & Fullscreen Maps (Leaflet + OpenStreetMap)**: Browse India → State → City tiers, zoom/pan with "Search This Area", launch fullscreen **Enlarge Map & ETA** with live GPS routing, or fall back to manual state/city selection.
+- **Provider Profiles & Direct Contact**: View structured `provider_code` IDs, experience, visiting charges in INR, working hours, map location, and contact providers directly via phone (`tel:`) or WhatsApp (`wa.me`) (phone numbers masked for guests).
+- **Ratings & Reviews**: Authenticated citizens can submit 1–5 star tagged reviews (max 500 chars), edit their own reviews, flag reviews, and see real-time average and Bayesian weighted rating recalculations; providers can reply publicly.
+- **Provider Dashboard**: Service providers can register, create/edit their business profile, capture GPS coordinates, update availability (`Available`, `Busy`, `On Leave`), and upload KYC documents for verification.
+- **Admin Dashboard & Verification**: Admins can view live platform statistics and Recharts analytics, inspect private KYC documents via 5-minute signed URLs, approve/reject/revoke verification badges, manage categories/providers, moderate reviews, and inspect audit logs.
+- **Modern Material UI & Dark Mode**: Built with Framer Motion transitions, `.yd-shimmer` structured skeleton loaders, and site-wide Light/Dark theme persistence.
 
 ---
 
@@ -35,7 +37,7 @@ Comprehensive A-to-Z technical documentation is available in [`docs/`](./docs/RE
 
 ### Frontend
 - React 18, TypeScript, Vite
-- Tailwind CSS, Lucide React, Sonner (toasts)
+- Tailwind CSS, Framer Motion, Lucide React, Sonner (toasts)
 - React Router DOM, TanStack Query, Axios
 - React Hook Form + Zod
 - Leaflet & React Leaflet (OpenStreetMap)
@@ -43,10 +45,12 @@ Comprehensive A-to-Z technical documentation is available in [`docs/`](./docs/RE
 
 ### Backend
 - Python 3.11+, FastAPI, Uvicorn
-- SQLAlchemy 2.0, SQLite (`backend/yellow_diary.db`)
+- SQLAlchemy 2.0, PostgreSQL 16 (Docker) / SQLite (Local)
+- Redis 7 (API/AI caching & per-IP rate limiting)
+- Ollama (`qwen2.5:3b`) for local LLM inference
 - Pydantic v2, Pydantic Settings
 - PyJWT + bcrypt authentication
-- Pytest + HTTPX
+- Pytest + HTTPX + Playwright (E2E)
 
 ---
 
@@ -220,6 +224,9 @@ All seeded providers and accounts are demonstration data for Madhya Pradesh (Bho
 ```env
 APP_NAME=Yellow Diary
 DATABASE_URL=sqlite:///./yellow_diary.db
+REDIS_URL=redis://localhost:6379/0
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:3b
 SECRET_KEY=replace_with_a_secure_random_secret
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 CORS_ORIGINS=http://localhost:5173
@@ -240,10 +247,11 @@ cd backend
 ./venv/bin/pytest -v
 ```
 
-### Frontend Build & Type Check
+### Frontend Build & E2E Tests (Playwright)
 ```bash
 cd frontend
 npm run build
+npx playwright test --reporter=list
 ```
 
 ---
@@ -258,12 +266,9 @@ npm run build
 
 ## Current MVP Limitations & Future Enhancements
 
-- **MVP Limitations**: Local SQLite database; demonstration-only verification workflow (no real Aadhaar/DigiLocker KYC); no online payment or appointment booking; no SMS/email notifications.
-- **Platform Enhancements**: PostgreSQL + PostGIS spatial queries, automated DigiLocker e-KYC, OTP phone verification, appointment scheduling, bilingual Hindi + English UI, and push/WhatsApp notifications.
+- **MVP Limitations**: Demonstration-only KYC verification workflow (no live Aadhaar/DigiLocker e-KYC); no online payment gateway or appointment booking; no SMS/email notifications.
+- **Platform Enhancements**: PostGIS spatial queries, automated DigiLocker e-KYC, OTP phone verification, appointment scheduling, bilingual Hindi + English UI, and push/WhatsApp notifications.
 
-### Next-Phase AI Features (Planned)
-1. **Natural-Language Problem Search ("Smart Triage")**: Allow citizens to type plain-English queries (e.g., *"My split AC is leaking water in Vijay Nagar, Indore under ₹300"*) and automatically extract the service category, state/city/locality, and budget filter.
-2. **AI Review Insights & Summary Card**: Summarize customer reviews on each provider profile into a concise **"What Citizens Say"** card highlighting key strengths, recurring feedback, and sentiment breakdown.
-3. **AI-Assisted Provider Bio & Review Reply Generator**: Help technicians generate polished business descriptions from brief keywords during onboarding and draft polite one-click replies to customer reviews.
-4. **Automated Review Moderation & Spam Detection**: Automatically score and flag incoming reviews containing spam links, abusive language, or suspicious patterns before entering the admin moderation queue.
-5. **Pre-Visit Issue Triage & Safety Tips**: Provide quick safety guidance (e.g., electrical/gas shutoff precautions) based on a citizen's issue description and recommend the appropriate technician category.
+### Next-Phase AI Features (Remaining)
+1. **AI-Assisted Provider Bio & Review Reply Generator**: Help technicians generate polished business descriptions from brief keywords during onboarding and draft polite one-click replies to customer reviews.
+2. **Automated Review Moderation & Spam Detection**: Automatically score and flag incoming reviews containing spam links, abusive language, or suspicious patterns before entering the admin moderation queue.

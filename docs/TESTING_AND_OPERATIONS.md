@@ -6,6 +6,9 @@
 ```env
 APP_NAME=Yellow Diary
 DATABASE_URL=sqlite:///./yellow_diary.db
+REDIS_URL=redis://localhost:6379/0
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:3b
 SECRET_KEY=replace_with_a_secure_random_secret
 ACCESS_TOKEN_EXPIRE_MINUTES=120
 CORS_ORIGINS=http://localhost:5173
@@ -65,7 +68,7 @@ npm run dev -- --host 0.0.0.0 --port 5173
 cd backend
 ./venv/bin/pytest -v
 ```
-Covers registration/login, role authorization, provider CRUD & ownership, duplicate review prevention, rating recalculation, verification approval/rejection, 55 MP districts, bounding-box search, phone masking, review replies/flagging, and audit logs (`7 passed`).
+Covers registration/login, role authorization, provider CRUD & ownership, duplicate review prevention, rating recalculation, verification approval/rejection, 55 MP districts, bounding-box search, phone masking, review replies/flagging, audit logs, AI Smart Search, AI Review Insights, Safety Triage, and per-IP rate limiting (`11 passed`).
 
 ### B. Frontend TypeScript & Production Build
 ```bash
@@ -81,7 +84,7 @@ npx playwright test --reporter=list
 ```
 *(Requires both backend `:8000` and frontend `:5173` servers running. On Linux/WSL2, install Chromium OS libraries once with `sudo env "PATH=$PATH" npx playwright install-deps chromium`.)*
 
-Covers (`8 passed`):
+Covers (`11 passed`):
 1. Homepage cascading State → City search and Explore results
 2. Light / Dark mode toggle
 3. Map View 3-tier hierarchy, navbar active pill, and switching back to Explore Services
@@ -90,3 +93,6 @@ Covers (`8 passed`):
 6. Provider login and dashboard (`MP-BPL-ELEC-0001`)
 7. Admin login, analytics dashboard, verifications, categories, and audit logs
 8. Map Search: keyword filtering, **Search This Area**, and marker popup **View Profile**
+9. Feature 1: Smart AI Search parses natural language and filters Explore
+10. Feature: AI Review Insights card (`What Citizens Say`) renders on Provider Details
+11. Feature: Pre-Visit Issue Triage & Safety Tips on Explore

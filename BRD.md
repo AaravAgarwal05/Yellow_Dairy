@@ -10,10 +10,10 @@
 | Field | Details |
 | :--- | :--- |
 | **Document Title** | Business Requirements Document – Yellow Diary (Local Service Provider Directory) |
-| **Document Version** | 2.0 |
+| **Document Version** | 2.1 |
 | **Status** | Finalized & Implemented |
 | **Prepared By** | Aarav Agarwal |
-| **Date** | December 14, 2026 |
+| **Date** | December 18, 2026 |
 | **Intended Audience** | Product Reviewers, System Architects, Backend/Frontend Developers, QA Engineers |
 
 ### Revision History
@@ -21,6 +21,7 @@
 | :--- | :--- | :--- | :--- |
 | 1.0 | 2026-12-10 | Aarav Agarwal | Initial project scoping and feature outline |
 | 2.0 | 2026-12-14 | Aarav Agarwal | Complete Yellow Diary BRD covering pan-India coverage, structured provider IDs, 3-tier maps, KYC verification, RBAC, DB schema, and API specs |
+| 2.1 | 2026-12-18 | Aarav Agarwal | Added AI Smart Search, AI Review Insights, Pre-Visit Safety Triage (Ollama `qwen2.5:3b`), rate limiting & prompt-injection security NFRs, Framer Motion UI/skeletons, and Docker (PostgreSQL + Redis + Cloudflare) stack |
 
 ---
 
@@ -173,16 +174,38 @@ Citizens often face friction when hiring local home and technical professionals:
 
 ---
 
+### Module G: AI-Powered Discovery, Insights & Safety Triage
+
+* **FR-016 – Natural-Language Smart Search ("Smart Triage")**
+  * **Description:** Default search experience on Home and Explore pages. Parses plain-English citizen queries (e.g., *"My split AC is leaking water in Mumbai under ₹500 verified"*) into structured directory filters (`category_id`, `state`, `city`, `max_charge`, `verified_only`, `keywords`) using local Ollama (`qwen2.5:3b`), cached in Redis (`ai:parse:*`), with weighted word-boundary heuristic fallback.
+* **FR-017 – AI Review Insights ("What Citizens Say")**
+  * **Description:** Displays an executive summary card on each provider's profile (`GET /api/v1/ai/providers/{provider_id}/review-insights`) featuring key strengths, recurring feedback, and exact positive/neutral/critical sentiment percentages across active reviews. Automatically invalidates its Redis cache (`ai:review-summary:{provider_id}`) on review creation, edit, or deletion.
+* **FR-018 – Pre-Visit Issue Triage & Safety Tips**
+  * **Description:** Analyzes an issue description (`POST /api/v1/ai/triage`), recommends the matching technician category (with 1-click filter application), assigns an urgency level (`LOW`, `MEDIUM`, `HIGH`), and displays actionable pre-visit safety precautions plus a `112` emergency disclaimer.
+
+---
+
+### Module H: Modern Material UI, Motion & Containerized Deployment
+
+* **FR-019 – Framer Motion Transitions & Shimmer Skeletons**
+  * **Description:** Material-eased page entrances (`MotionPage`), staggered card grids (`MotionStaggerGrid`), `AnimatePresence` transitions for search mode toggles, safety triage cards, and `ConfirmDialog` modals, plus layout-matched `.yd-shimmer` skeleton loaders (`ProviderCardSkeleton`, `CategoryCardSkeleton`, `ProviderDetailsSkeleton`).
+* **FR-020 – Full-Stack Docker Compose & Public Tunnel**
+  * **Description:** Multi-container orchestration (`postgres`, `redis`, `backend`, `frontend`, `cloudflared`) with PostgreSQL persistence, Redis API/AI caching, host Ollama integration (`host.docker.internal:11434`), and automatic Cloudflare Quick Tunnel public URLs.
+
+---
+
 ## 7. Non-Functional Requirements
 
 | ID | Category | Requirement |
 | :--- | :--- | :--- |
-| **NFR-001** | **Performance** | Composite indexes on `(category_id, city, district, verification_status, is_active)` and `provider_code` ensure fast directory queries. |
+| **NFR-001** | **Performance & Caching** | Composite indexes on `(category_id, city, district, verification_status, is_active)` and `provider_code`, paired with Redis caching (`providers:*`, `ai:parse:*`, `ai:review-summary:*`, `ai:triage:*`), ensure sub-second repeat queries. |
 | **NFR-002** | **Security & Privacy** | Passwords hashed with `bcrypt`; guest phone numbers masked; KYC files stored privately and served only via 5-minute signed JWT URLs. |
-| **NFR-003** | **Responsive Design** | Mobile-first responsive layout across desktop, tablet, and smartphone viewports. |
-| **NFR-004** | **Accessibility & Contrast** | High-contrast text, badges, and map popups in both Light and Dark themes. |
-| **NFR-005** | **Data Integrity** | Strict Pydantic v2 validation for coordinates (`-90..90`, `-180..180`), Indian phone numbers, 6-digit pincodes, and non-negative charges/experience. |
-| **NFR-006** | **Auditability** | Verification approvals, rejections, revocations, expirations, provider status updates, category creations, and review removals are logged in `audit_logs`. |
+| **NFR-003** | **AI Rate Limiting & Hardening** | Per-IP Redis-backed rate limiting (`30–40 req/min`) on `/api/v1/ai/*` endpoints; control-character sanitization; untrusted-data prompt isolation; strict Pydantic and DB-category validation of LLM outputs. |
+| **NFR-004** | **AI Resilience & Fallback** | All Ollama calls enforce a `15s` timeout and fall back deterministically to heuristic/category-safety rules if Ollama is offline or busy, preventing UI hangs. |
+| **NFR-005** | **Responsive Design** | Mobile-first responsive layout across desktop, tablet, and smartphone viewports. |
+| **NFR-006** | **Accessibility & Motion** | High-contrast text, badges, and map popups in Light/Dark themes, plus `<MotionConfig reducedMotion="user">` respecting OS reduced-motion preferences. |
+| **NFR-007** | **Data Integrity** | Strict Pydantic v2 validation for coordinates (`-90..90`, `-180..180`), Indian phone numbers, 6-digit pincodes, and non-negative charges/experience. |
+| **NFR-008** | **Auditability** | Verification approvals, rejections, revocations, expirations, provider status updates, category creations, and review removals are logged in `audit_logs`. |
 
 ---
 
@@ -228,11 +251,13 @@ flowchart TB
 
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS | Fast SPA development, strict type safety, and responsive Light/Dark UI. |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Framer Motion | Fast SPA development, strict type safety, Material-style transitions, and responsive Light/Dark UI. |
 | **State & Forms** | TanStack Query, Axios, React Hook Form, Zod | Server-state caching/invalidation and schema-validated forms. |
 | **Maps & Charts** | Leaflet, React Leaflet, OpenStreetMap, Recharts | Zero-API-key interactive maps and live admin analytics charts. |
 | **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2 | Async-ready REST APIs, automatic OpenAPI docs (`/docs`), strict validation. |
-| **Database** | SQLite + SQLAlchemy 2.0 | Zero-config persistent local database with relational integrity and composite indexes. |
+| **Database & Cache** | PostgreSQL 16 (Docker) / SQLite (Local), SQLAlchemy 2.0, Redis 7 | Relational integrity with composite indexes, plus Redis response caching and rate limiting. |
+| **Local AI** | Ollama (`qwen2.5:3b`) + Heuristic Fallback | Privacy-preserving local LLM for Smart Search, Review Insights, and Safety Triage. |
+| **Infra & Tunnel** | Docker Compose, Nginx, Cloudflare Tunnel | Reproducible 5-container stack with instant public HTTPS preview URLs. |
 | **Auth & Testing** | PyJWT, bcrypt, Pytest, HTTPX, Playwright | Secure token auth and full backend + headless browser E2E test coverage. |
 
 ---
@@ -399,13 +424,16 @@ erDiagram
 | `PATCH` | `/api/v1/admin/verifications/{id}` | Admin | Approve (`VERIFIED`), reject (`REJECTED`), or revoke (`REVOKED`) badge. |
 | `GET` | `/api/v1/admin/dashboard` | Admin | Platform KPIs and Recharts analytics (optional `district`, `category_id` filters). |
 | `GET` | `/api/v1/admin/audit-logs` | Admin | View immutable administrative audit logs. |
+| `POST` | `/api/v1/ai/parse-search` | Public (Rate-Limited) | Parse natural-language search queries into structured directory filters (Ollama + Redis + heuristic). |
+| `GET` | `/api/v1/ai/providers/{provider_id}/review-insights` | Public (Rate-Limited) | Generate "What Citizens Say" summary, strengths, recurring feedback, and sentiment breakdown. |
+| `POST` | `/api/v1/ai/triage` | Public (Rate-Limited) | Triage issue urgency (`LOW`/`MEDIUM`/`HIGH`), recommend category, and return pre-visit safety tips. |
 
 ---
 
 ## 11. Acceptance Criteria & Definition of Done
 
-1. **Cascading Discovery**: Users can select a State and City on Homepage or Explore, filter by category/rating/verified/charge/radius, and view matching providers with structured `provider_code` badges.
+1. **Cascading Discovery & AI Smart Search**: Users can use natural-language Smart Search (default on Home & Explore) or cascading State/City/Category filters to discover providers with structured `provider_code` badges and pre-visit safety tips.
 2. **3-Tier & Fullscreen Maps**: Users can browse India → State → City tiers on Map View, zoom/pan freely, trigger **"Search This Area"**, and open **Enlarge Map & ETA** for live GPS distance and ETA.
-3. **Privacy & Reviews**: Guests see masked phone numbers; logged-in citizens can call/WhatsApp, submit/edit tagged reviews, and flag reviews; providers can reply to reviews and capture GPS coordinates.
+3. **Privacy, Reviews & AI Insights**: Guests see masked phone numbers; logged-in citizens can call/WhatsApp, view AI Review Insights ("What Citizens Say"), submit/edit tagged reviews, and flag reviews; providers can reply to reviews and capture GPS coordinates.
 4. **Admin & Verification**: Admins can inspect private KYC documents via signed URLs, approve/reject/revoke badges, moderate reviews, manage categories, and view analytics & audit logs.
-5. **Automated Verification**: Backend Pytest suite (`7 passed`), frontend TypeScript/Vite build, and Playwright headless Chromium E2E suite (`8 passed`) all pass cleanly.
+5. **Automated Verification**: Backend Pytest suite (`11 passed`), frontend TypeScript/Vite build, and Playwright headless Chromium E2E suite (`11 passed`) all pass cleanly.

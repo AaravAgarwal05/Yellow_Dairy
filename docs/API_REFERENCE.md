@@ -111,3 +111,15 @@ All authenticated endpoints require `Authorization: Bearer <access_token>`.
 | `POST` | `/admin/categories` | `ADMIN` / `SUPER_ADMIN` | Create a new service category. |
 | `PATCH` | `/admin/categories/{id}` | `ADMIN` / `SUPER_ADMIN` | Update category metadata or active state. |
 | `POST` | `/admin/verifications/expire-check` | `ADMIN` / `SUPER_ADMIN` | Expire verified badges past `verification_expires_at` and log `VERIFICATION_EXPIRED`. |
+
+---
+
+## 9. AI Assistant (`/api/v1/ai`)
+
+All AI endpoints use local **Ollama (`qwen2.5:3b`)** with `format: "json"`, **Redis caching**, **per-IP rate limiting** (`30–40 req/min`), control-character sanitization, and deterministic heuristic fallbacks.
+
+| Method | Endpoint | Auth / Rate Limit | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/ai/parse-search` | Public (`30/min`) | Parse natural-language query (`3–300` chars) into `{category_id, category_name, state, city, locality, max_charge, verified_only, keywords, source}`. |
+| `GET` | `/ai/providers/{provider_id}/review-insights` | Public (`40/min`) | Return `"What Citizens Say"` summary, `key_strengths`, `recurring_feedback`, and exact `positive_pct`/`neutral_pct`/`negative_pct` for an active provider (`404` if missing/inactive; cache invalidated on review mutations). |
+| `POST` | `/ai/triage` | Public (`30/min`) | Analyze issue (`3–400` chars) and return `{recommended_category_id, recommended_category_name, urgency, safety_tips, summary, disclaimer, source}`. |

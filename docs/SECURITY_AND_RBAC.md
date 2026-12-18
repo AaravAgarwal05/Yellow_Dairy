@@ -43,3 +43,7 @@ Yellow Diary enforces RBAC in the FastAPI backend (`app/api/deps.py`)—frontend
   - Admins receive 5-minute HMAC-signed JWT URLs (`/api/v1/admin/verifications/{id}/document/{doc_type}?sig=...`).
 - **Verification Integrity**: Providers can never self-assign `VERIFIED`; `POST /api/v1/providers` always forces `UNVERIFIED`, and `PATCH /api/v1/providers/{id}` validates `provider.user_id == current_user.id`.
 - **Audit Trail**: Every verification approval, rejection, revocation, expiry, status change, category creation, and review deletion writes an entry to `audit_logs`.
+- **AI Endpoint Hardening & Rate Limiting**:
+  - Per-IP Redis-backed rate limiting (`app/core/rate_limit.py`, with bounded in-memory fallback): `30 req/min` on `/ai/parse-search` and `/ai/triage`, `40 req/min` on `/ai/providers/{provider_id}/review-insights`.
+  - Control-character sanitization (`_sanitize_user_text`) and strict Pydantic length bounds on all user inputs.
+  - Untrusted-data prompt isolation: user/review text is passed strictly as data, and LLM JSON outputs are validated against active `ServiceCategory` DB rows and `LOW`/`MEDIUM`/`HIGH` enums.
