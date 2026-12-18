@@ -48,9 +48,13 @@ services:
       APP_NAME: Yellow Diary
       DATABASE_URL: postgresql+psycopg://yellow_diary:yellow_diary_pass@postgres:5432/yellow_diary
       REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen2.5:3b
       SECRET_KEY: ${SECRET_KEY:-yellow-diary-docker-secret-key-change-in-production}
       ACCESS_TOKEN_EXPIRE_MINUTES: 120
       CORS_ORIGINS: http://localhost:5173,http://frontend
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   ArrowLeft,
   Briefcase,
   Clock,
@@ -13,9 +14,12 @@ import {
   Maximize2,
   MessageCircle,
   Phone,
+  Sparkles,
   Star,
+  ThumbsUp,
 } from "lucide-react";
-import { providersApi, reviewsApi } from "../services/endpoints";
+import { motion } from "framer-motion";
+import { aiApi, providersApi, reviewsApi } from "../services/endpoints";
 import { getApiErrorMessage } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import { formatDate, formatINR, formatWhatsAppUrl, getInitials } from "../utils/cn";
@@ -25,11 +29,13 @@ import {
   Card,
   CategoryIcon,
   EmptyState,
+  ProviderDetailsSkeleton,
   Skeleton,
   StarRating,
   Textarea,
   VerificationBadge,
 } from "../components/common/UI";
+import { MATERIAL_EASE, MotionPage } from "../components/common/Motion";
 import { ProviderMap } from "../components/maps/ProviderMap";
 import { ImmersiveProviderMapModal } from "../components/maps/ImmersiveProviderMapModal";
 
@@ -65,6 +71,13 @@ export function ProviderDetailsPage() {
     enabled: Boolean(providerRef),
   });
 
+  const { data: reviewInsights, isLoading: loadingInsights } = useQuery({
+    queryKey: ["provider-review-insights", provider?.id],
+    queryFn: () => aiApi.getReviewInsights(provider!.id),
+    enabled: Boolean(provider?.id),
+    staleTime: 60_000,
+  });
+
   const createReviewMutation = useMutation({
     mutationFn: (payload: { rating: number; comment: string; tags?: string }) =>
       reviewsApi.create(providerRef, payload),
@@ -75,6 +88,7 @@ export function ProviderDetailsPage() {
       setRating(5);
       queryClient.invalidateQueries({ queryKey: ["provider", providerRef] });
       queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerRef] });
+      queryClient.invalidateQueries({ queryKey: ["provider-review-insights", provider?.id] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, "Could not submit review."));
@@ -103,6 +117,7 @@ export function ProviderDetailsPage() {
       setEditingReviewId(null);
       queryClient.invalidateQueries({ queryKey: ["provider", providerRef] });
       queryClient.invalidateQueries({ queryKey: ["provider-reviews", providerRef] });
+      queryClient.invalidateQueries({ queryKey: ["provider-review-insights", provider?.id] });
     },
     onError: (err) => {
       toast.error(getApiErrorMessage(err, "Could not update review."));
@@ -110,12 +125,7 @@ export function ProviderDetailsPage() {
   });
 
   if (isLoading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <Skeleton className="h-48" />
-        <Skeleton className="h-64" />
-      </div>
-    );
+    return <ProviderDetailsSkeleton />;
   }
 
   if (isError || !provider) {
@@ -152,7 +162,7 @@ export function ProviderDetailsPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <MotionPage className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <Link
         to="/explore"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-muted dark:text-gray-400 hover:text-charcoal dark:hover:text-white"
@@ -321,6 +331,90 @@ export function ProviderDetailsPage() {
               </h2>
               <StarRating rating={provider.avg_rating} />
             </div>
+
+            {/* AI Review Insights ("What Citizens Say") */}
+            {loadingInsights ? (
+              <Skeleton className="h-28 w-full mb-5 rounded-xl" />
+            ) : reviewInsights && reviewInsights.review_count > 0 ? (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: MATERIAL_EASE }}
+                data-testid="review-insights-card"
+                className="mb-5 p-4 rounded-2xl bg-primary/10 dark:bg-primary/5 border border-primary/30 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-primary" />
+                    <h3 className="text-sm font-bold text-charcoal dark:text-white">
+                      What Citizens Say
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/80 dark:bg-white/10 text-gray-600 dark:text-gray-300">
+                    AI Summary ({reviewInsights.review_count} reviews)
+                  </span>
+                </div>
+
+                <p className="text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+                  {reviewInsights.summary}
+                </p>
+
+                {/* Sentiment Breakdown Bar */}
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[11px] font-medium text-gray-600 dark:text-gray-400">
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {reviewInsights.positive_pct}% Positive
+                    </span>
+                    {reviewInsights.neutral_pct > 0 && (
+                      <span>{reviewInsights.neutral_pct}% Neutral</span>
+                    )}
+                    {reviewInsights.negative_pct > 0 && (
+                      <span className="text-rose-600 dark:text-rose-400">
+                        {reviewInsights.negative_pct}% Critical
+                      </span>
+                    )}
+                  </div>
+                  <div className="h-2 w-full rounded-full overflow-hidden bg-gray-200 dark:bg-white/10 flex">
+                    <div
+                      className="bg-emerald-500 h-full"
+                      style={{ width: `${reviewInsights.positive_pct}%` }}
+                    />
+                    <div
+                      className="bg-amber-400 h-full"
+                      style={{ width: `${reviewInsights.neutral_pct}%` }}
+                    />
+                    <div
+                      className="bg-rose-500 h-full"
+                      style={{ width: `${reviewInsights.negative_pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {(reviewInsights.key_strengths.length > 0 ||
+                  reviewInsights.recurring_feedback.length > 0) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {reviewInsights.key_strengths.map((s) => (
+                      <span
+                        key={s}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                      >
+                        <ThumbsUp className="w-3 h-3" />
+                        {s}
+                      </span>
+                    ))}
+                    {reviewInsights.recurring_feedback.map((f) => (
+                      <span
+                        key={f}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                      >
+                        <AlertCircle className="w-3 h-3" />
+                        {f}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            ) : null}
 
             {/* Write Review Form for Citizens */}
             {canWriteReview && (
@@ -561,6 +655,6 @@ export function ProviderDetailsPage() {
         provider={provider}
         onClose={() => setMapFullscreen(false)}
       />
-    </div>
+    </MotionPage>
   );
 }

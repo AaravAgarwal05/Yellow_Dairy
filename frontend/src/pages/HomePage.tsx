@@ -1,16 +1,28 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ArrowRight,
   MapPin,
   PhoneCall,
   Search,
   ShieldCheck,
+  Sparkles,
   Star,
 } from "lucide-react";
-import { categoriesApi, metaApi, providersApi } from "../services/endpoints";
-import { Button, Card, CategoryIcon, Input, Select, Skeleton } from "../components/common/UI";
+import { AnimatePresence, motion } from "framer-motion";
+import { aiApi, categoriesApi, metaApi, providersApi } from "../services/endpoints";
+import {
+  Button,
+  Card,
+  CategoryCardSkeleton,
+  CategoryIcon,
+  Input,
+  ProviderCardSkeleton,
+  Select,
+} from "../components/common/UI";
+import { MATERIAL_EASE, MotionPage, MotionStaggerGrid, MotionStaggerItem } from "../components/common/Motion";
 import { ProviderCard } from "../components/providers/ProviderCard";
 
 export function HomePage() {
@@ -19,6 +31,9 @@ export function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
+  const [aiMode, setAiMode] = useState(true);
+  const [aiQuery, setAiQuery] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
 
   const { data: categories, isLoading: loadingCategories } = useQuery({
     queryKey: ["categories"],
@@ -51,8 +66,39 @@ export function HomePage() {
     navigate(`/explore?${params.toString()}`);
   };
 
+  const handleSmartAiSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (aiQuery.trim().length < 3) {
+      toast.error("Please describe what service you need.");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const parsed = await aiApi.parseSearch(aiQuery.trim());
+      const params = new URLSearchParams();
+      if (parsed.category_id) params.set("category_id", String(parsed.category_id));
+      if (parsed.state) params.set("state", parsed.state);
+      if (parsed.city) params.set("city", parsed.city);
+      if (parsed.max_charge !== undefined && parsed.max_charge !== null) {
+        params.set("max_charge", String(parsed.max_charge));
+      }
+      if (parsed.verified_only) params.set("verified_only", "true");
+      if (!parsed.category_id && parsed.keywords) params.set("q", parsed.keywords);
+      toast.success(
+        `AI matched: ${parsed.category_name || "All Services"}${
+          parsed.city ? ` in ${parsed.city}` : ""
+        }`
+      );
+      navigate(`/explore?${params.toString()}`);
+    } catch {
+      toast.error("Could not parse your request. Please try again.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   return (
-    <div>
+    <MotionPage>
       {/* Hero Section */}
       <section className="bg-charcoal text-white relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 relative z-10">
@@ -70,11 +116,76 @@ export function HomePage() {
             </p>
           </div>
 
-          {/* Search Bar */}
-          <form
-            onSubmit={handleSearch}
-            className="mt-8 bg-white dark:bg-[#1c1d21] rounded-2xl p-3 shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3"
-          >
+          {/* Search Mode Toggle + Bar */}
+          <div className="mt-8 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAiMode(true)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                aiMode
+                  ? "bg-primary text-charcoal"
+                  : "bg-white/10 text-gray-300 hover:bg-white/20"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Smart AI Search
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiMode(false)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                !aiMode
+                  ? "bg-primary text-charcoal"
+                  : "bg-white/10 text-gray-300 hover:bg-white/20"
+              }`}
+            >
+              Standard Search
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait">
+          {aiMode ? (
+            <motion.form
+              key="ai-search"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: MATERIAL_EASE }}
+              onSubmit={handleSmartAiSearch}
+              className="mt-3 bg-white dark:bg-[#1c1d21] rounded-2xl p-3 shadow-xl border border-primary/40 grid grid-cols-1 md:grid-cols-12 gap-3"
+            >
+              <div className="md:col-span-9 relative flex items-center">
+                <Sparkles className="w-4 h-4 text-primary absolute left-3.5 pointer-events-none" />
+                <Input
+                  value={aiQuery}
+                  onChange={(e) => setAiQuery(e.target.value)}
+                  placeholder='Describe your need, e.g. "My split AC is leaking water in Mumbai under ₹400"'
+                  className="pl-10 border-gray-200 h-11"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full h-11"
+                  disabled={aiLoading}
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {aiLoading ? "Understanding..." : "Smart Search"}
+                </Button>
+              </div>
+            </motion.form>
+          ) : (
+            <motion.form
+              key="standard-search"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: MATERIAL_EASE }}
+              onSubmit={handleSearch}
+              className="mt-3 bg-white dark:bg-[#1c1d21] rounded-2xl p-3 shadow-xl border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3"
+            >
             <div className="md:col-span-4 relative flex items-center">
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <Input
@@ -145,7 +256,9 @@ export function HomePage() {
                 Search
               </Button>
             </div>
-          </form>
+          </motion.form>
+          )}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -155,7 +268,7 @@ export function HomePage() {
           <div>
             <h2 className="text-2xl font-bold text-charcoal dark:text-white">Popular Service Categories</h2>
             <p className="text-sm text-muted dark:text-gray-400 mt-1">
-              Browse skilled local professionals by category across Madhya Pradesh.
+              Browse skilled local professionals by category across India.
             </p>
           </div>
           <Link
@@ -169,29 +282,30 @@ export function HomePage() {
         {loadingCategories ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {Array.from({ length: 10 }).map((_, i) => (
-              <Skeleton key={i} className="h-28" />
+              <CategoryCardSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <MotionStaggerGrid className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {categories?.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/explore?category_id=${cat.id}`}
-                className="group bg-white dark:bg-[#1c1d21] rounded-xl border border-gray-200/80 dark:border-white/10 p-4 hover:border-primary hover:shadow-md transition-all flex flex-col items-start justify-between gap-3"
-              >
-                <div className="w-10 h-10 rounded-lg bg-primary/15 text-charcoal dark:text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-charcoal transition-colors">
-                  <CategoryIcon name={cat.icon_name} className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-charcoal dark:text-white">{cat.name}</h3>
-                  <p className="text-xs text-muted dark:text-gray-400 mt-0.5">
-                    {cat.provider_count} {cat.provider_count === 1 ? "provider" : "providers"}
-                  </p>
-                </div>
-              </Link>
+              <MotionStaggerItem key={cat.id}>
+                <Link
+                  to={`/explore?category_id=${cat.id}`}
+                  className="group bg-white dark:bg-[#1c1d21] rounded-2xl border border-gray-200/80 dark:border-white/10 p-4 hover:border-primary hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col items-start justify-between gap-3 h-full"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary/15 text-charcoal dark:text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-charcoal transition-colors">
+                    <CategoryIcon name={cat.icon_name} className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-sm text-charcoal dark:text-white">{cat.name}</h3>
+                    <p className="text-xs text-muted dark:text-gray-400 mt-0.5">
+                      {cat.provider_count} {cat.provider_count === 1 ? "provider" : "providers"}
+                    </p>
+                  </div>
+                </Link>
+              </MotionStaggerItem>
             ))}
-          </div>
+          </MotionStaggerGrid>
         )}
       </section>
 
@@ -216,15 +330,17 @@ export function HomePage() {
           {loadingFeatured ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-64" />
+                <ProviderCardSkeleton key={i} />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <MotionStaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {featuredProviders?.map((provider) => (
-                <ProviderCard key={provider.id} provider={provider} />
+                <MotionStaggerItem key={provider.id}>
+                  <ProviderCard provider={provider} />
+                </MotionStaggerItem>
               ))}
-            </div>
+            </MotionStaggerGrid>
           )}
         </div>
       </section>
@@ -274,6 +390,6 @@ export function HomePage() {
           })}
         </div>
       </section>
-    </div>
+    </MotionPage>
   );
 }

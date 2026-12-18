@@ -13,7 +13,7 @@ import {
 
 export function ProviderCard({ provider }: { provider: Provider }) {
   return (
-    <Card className="p-5 flex flex-col justify-between hover:shadow-md hover:border-primary/60 transition-all">
+    <Card className="p-5 h-full flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-lg hover:border-primary/70 transition-all duration-200">
       <div>
         {/* Top Row: Avatar + Name + Badges */}
         <div className="flex items-start gap-3.5">

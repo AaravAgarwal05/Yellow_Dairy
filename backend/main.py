@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import (
     admin,
+    ai,
     auth,
     categories,
     meta,
@@ -62,3 +63,4 @@ app.include_router(reviews.router, prefix=settings.API_V1_PREFIX)
 app.include_router(provider_dashboard.router, prefix=settings.API_V1_PREFIX)
 app.include_router(verification.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
+app.include_router(ai.router, prefix=settings.API_V1_PREFIX)

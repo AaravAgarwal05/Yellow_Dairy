@@ -178,3 +178,37 @@ export interface AuditLogItem {
   details?: string | null;
   created_at: string;
 }
+
+export interface SmartSearchResponse {
+  category_id?: number | null;
+  category_name?: string | null;
+  state?: string | null;
+  city?: string | null;
+  locality?: string | null;
+  max_charge?: number | null;
+  verified_only: boolean;
+  keywords?: string | null;
+  source: string;
+}
+
+export interface ReviewInsightsResponse {
+  provider_id: number;
+  review_count: number;
+  summary: string;
+  key_strengths: string[];
+  recurring_feedback: string[];
+  positive_pct: number;
+  neutral_pct: number;
+  negative_pct: number;
+  source: string;
+}
+
+export interface IssueTriageResponse {
+  recommended_category_id?: number | null;
+  recommended_category_name?: string | null;
+  urgency: "LOW" | "MEDIUM" | "HIGH";
+  safety_tips: string[];
+  summary: string;
+  disclaimer: string;
+  source: string;
+}

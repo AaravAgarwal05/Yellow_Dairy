@@ -112,6 +112,7 @@ def create_review(
     db.commit()
     db.refresh(review)
     cache_invalidate_prefix("providers:")
+    cache_invalidate_prefix(f"ai:review-summary:{provider.id}")
 
     review = (
         db.query(Review)
@@ -193,6 +194,8 @@ def update_review(
     recalculate_provider_ratings(db, review.provider_id)
     db.commit()
     db.refresh(review)
+    cache_invalidate_prefix("providers:")
+    cache_invalidate_prefix(f"ai:review-summary:{review.provider_id}")
     return _serialize_review(review)
 
 
@@ -223,6 +226,8 @@ def delete_review(
     db.flush()
     recalculate_provider_ratings(db, review.provider_id)
     db.commit()
+    cache_invalidate_prefix("providers:")
+    cache_invalidate_prefix(f"ai:review-summary:{review.provider_id}")
     return None
 
 

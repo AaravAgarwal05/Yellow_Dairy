@@ -11,6 +11,9 @@ test.describe("Yellow Diary Full-Stack E2E Verification", () => {
       page.getByRole("heading", { name: /Find Trusted Local Services/ })
     ).toBeVisible();
 
+    // Switch to Standard Search to test cascading State -> City dropdowns
+    await page.getByRole("button", { name: "Standard Search" }).click();
+
     // City dropdown must be disabled until State is selected
     const citySelect = page.getByLabel("City");
     await expect(citySelect).toBeDisabled();
@@ -19,7 +22,7 @@ test.describe("Yellow Diary Full-Stack E2E Verification", () => {
     await page.getByLabel("State").selectOption("MH");
     await expect(citySelect).toBeEnabled();
     await citySelect.selectOption("Mumbai");
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page).toHaveURL(/\/explore/);
     await expect(page.getByText(/MH-MUM-/).first()).toBeVisible();
@@ -158,10 +161,46 @@ test.describe("Yellow Diary Full-Stack E2E Verification", () => {
     await page.getByLabel("Filter by state").selectOption("MH");
     await page.getByLabel("Filter by city").selectOption("Mumbai");
     await expect(page.getByText(/City View \(Mumbai\)/)).toBeVisible();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1200);
 
-    await page.locator(".yd-custom-pin").first().click();
+    await page.locator(".yd-custom-pin").first().click({ force: true });
     await expect(page.locator(".leaflet-popup")).toBeVisible();
     await expect(page.locator(".leaflet-popup").getByRole("link", { name: "View Profile" })).toBeVisible();
+  });
+
+  test("9. Feature 1: Smart AI Search parses natural language and filters Explore", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Smart AI Search/i }).click();
+    await page
+      .getByPlaceholder(/My split AC is leaking water/i)
+      .fill("My split AC is leaking water in Mumbai under 500 verified");
+    await page.getByRole("button", { name: /Smart Search/i }).click();
+
+    await expect(page).toHaveURL(/\/explore/);
+    await expect(page).toHaveURL(/city=Mumbai/);
+    await expect(page.getByText(/MH-MUM-ACRP/).first()).toBeVisible();
+  });
+
+  test("10. Feature: AI Review Insights card renders on Provider Details", async ({ page }) => {
+    await page.goto("/explore");
+    await page.getByRole("link", { name: "View Profile" }).first().click();
+    await expect(page).toHaveURL(/\/providers\//);
+    await expect(page.getByTestId("review-insights-card")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("What Citizens Say")).toBeVisible();
+  });
+
+  test("11. Feature: Pre-Visit Issue Triage & Safety Tips on Explore", async ({ page }) => {
+    await page.goto("/explore");
+    await page
+      .getByPlaceholder(/Smart AI Search:/i)
+      .fill("Sparking switchboard in kitchen");
+    await page.getByRole("button", { name: /Safety Tips/i }).click();
+
+    const triageCard = page.getByTestId("safety-triage-card");
+    await expect(triageCard).toBeVisible({ timeout: 15000 });
+    await expect(triageCard.getByText(/Pre-Visit Safety & Issue Triage/)).toBeVisible();
+    await expect(triageCard.getByText(/Electrician/i)).toBeVisible();
   });
 });

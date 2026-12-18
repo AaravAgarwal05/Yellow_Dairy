@@ -276,3 +276,68 @@ def test_brd_extras_districts_bounds_masking_replies_and_audit_logs(client):
     logs = client.get("/api/v1/admin/audit-logs", headers=auth_headers(admin_token))
     assert logs.status_code == 200
     assert len(logs.json()) >= 1
+
+
+def test_ai_smart_search_parse(client):
+    res = client.post(
+        "/api/v1/ai/parse-search",
+        json={"query": "My split AC is leaking water in Mumbai under 400 verified"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["category_name"] == "AC Repair"
+    assert data["city"] == "Mumbai"
+    assert data["state"] == "MH"
+    assert data["max_charge"] == 400.0
+    assert data["verified_only"] is True
+
+
+def test_ai_review_insights_and_security(client):
+    providers = client.get("/api/v1/providers?limit=1").json()["items"]
+    assert len(providers) >= 1
+    pid = providers[0]["id"]
+
+    res = client.get(f"/api/v1/ai/providers/{pid}/review-insights")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["provider_id"] == pid
+    assert isinstance(body["summary"], str) and len(body["summary"]) > 10
+    if body["review_count"] > 0:
+        assert body["positive_pct"] + body["neutral_pct"] + body["negative_pct"] == 100
+
+    # Security: non-existent provider -> 404, invalid id -> 422
+    assert client.get("/api/v1/ai/providers/9999999/review-insights").status_code == 404
+    assert client.get("/api/v1/ai/providers/0/review-insights").status_code == 422
+
+
+def test_ai_issue_triage_and_security(client):
+    res = client.post(
+        "/api/v1/ai/triage",
+        json={"issue": "Sparking electrical switchboard in kitchen\x00\x07"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["recommended_category_name"] == "Electrician"
+    assert data["urgency"] in {"LOW", "MEDIUM", "HIGH"}
+    assert len(data["safety_tips"]) >= 2
+    assert "112" in data["disclaimer"]
+
+    # Security: input length validation
+    assert client.post("/api/v1/ai/triage", json={"issue": "hi"}).status_code == 422
+    assert client.post("/api/v1/ai/triage", json={"issue": "a" * 450}).status_code == 422
+
+
+def test_ai_rate_limiter_blocks_excess_requests():
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    from app.core.rate_limit import rate_limit
+
+    dep = rate_limit("pytest-ai-rl", max_requests=2, window_seconds=60)
+    req = Request({"type": "http", "client": ("10.0.0.99", 12345), "headers": []})
+    dep(req)
+    dep(req)
+    try:
+        dep(req)
+        assert False, "Expected 429 HTTPException"
+    except HTTPException as exc:
+        assert exc.status_code == 429

@@ -7,12 +7,15 @@ import type {
   Category,
   IndiaCity,
   IndiaState,
+  IssueTriageResponse,
   MPDistrict,
   Provider,
   ProviderDashboardData,
   ProviderListResponse,
   Review,
+  ReviewInsightsResponse,
   ReviewWithProvider,
+  SmartSearchResponse,
   User,
   VerificationRequest,
   VerificationStatus,
@@ -270,5 +273,20 @@ export const adminApi = {
   },
   deleteReview: async (reviewId: number): Promise<void> => {
     await api.delete(`/admin/reviews/${reviewId}`);
+  },
+};
+
+export const aiApi = {
+  parseSearch: async (query: string): Promise<SmartSearchResponse> => {
+    const res = await api.post<SmartSearchResponse>("/ai/parse-search", { query });
+    return res.data;
+  },
+  getReviewInsights: async (providerId: number): Promise<ReviewInsightsResponse> => {
+    const res = await api.get<ReviewInsightsResponse>(`/ai/providers/${providerId}/review-insights`);
+    return res.data;
+  },
+  triageIssue: async (issue: string): Promise<IssueTriageResponse> => {
+    const res = await api.post<IssueTriageResponse>("/ai/triage", { issue });
+    return res.data;
   },
 };

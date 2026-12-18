@@ -1,4 +1,5 @@
 import React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bug,
   Car,
@@ -45,7 +46,7 @@ export const Button = React.forwardRef<
     <button
       ref={ref}
       className={cn(
-        "inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/60 disabled:opacity-50 disabled:pointer-events-none",
+        "inline-flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary/60 disabled:opacity-50 disabled:pointer-events-none",
         variants[variant],
         sizes[size],
         className
@@ -66,7 +67,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "bg-white dark:bg-[#1c1d21] rounded-xl border border-gray-200/80 dark:border-white/10 shadow-sm",
+        "bg-white dark:bg-[#1c1d21] rounded-2xl border border-gray-200/80 dark:border-white/10 shadow-[0_1px_3px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-200",
         className
       )}
     >
@@ -237,7 +238,85 @@ export function CategoryIcon({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-gray-200/80 dark:bg-white/10", className)} />;
+  return <div className={cn("yd-shimmer rounded-lg", className)} />;
+}
+
+export function CategoryCardSkeleton() {
+  return (
+    <Card className="p-4 flex flex-col items-center text-center gap-2.5">
+      <Skeleton className="w-11 h-11 rounded-xl" />
+      <Skeleton className="h-4 w-24" />
+      <Skeleton className="h-3 w-16" />
+    </Card>
+  );
+}
+
+export function ProviderCardSkeleton() {
+  return (
+    <Card className="p-5 flex flex-col justify-between space-y-4">
+      <div>
+        <div className="flex items-start gap-3.5">
+          <Skeleton className="w-12 h-12 rounded-xl shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+        <div className="flex gap-2 mt-3.5">
+          <Skeleton className="h-5 w-24 rounded-md" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+        <Skeleton className="h-3 w-2/3 mt-3" />
+        <div className="space-y-1.5 mt-3">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-4/5" />
+        </div>
+      </div>
+      <div className="pt-3.5 border-t border-gray-100 dark:border-white/10 flex items-center justify-between">
+        <div className="space-y-1.5">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+        <Skeleton className="h-8 w-24 rounded-lg" />
+      </div>
+    </Card>
+  );
+}
+
+export function ProviderDetailsSkeleton() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <Skeleton className="h-5 w-36" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-8 p-6 space-y-4">
+          <div className="flex gap-4">
+            <Skeleton className="w-16 h-16 rounded-2xl shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+              <div className="flex gap-2 pt-1">
+                <Skeleton className="h-6 w-24 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+            </div>
+          </div>
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+            <Skeleton className="h-16 rounded-xl" />
+          </div>
+        </Card>
+        <Card className="lg:col-span-4 p-6 space-y-4">
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-11 w-full rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-lg" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+        </Card>
+      </div>
+    </div>
+  );
 }
 
 export function EmptyState({
@@ -282,21 +361,36 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-white dark:bg-[#1c1d21] rounded-xl max-w-md w-full p-6 shadow-xl border border-gray-200 dark:border-white/15">
-        <h3 className="text-lg font-bold text-charcoal dark:text-gray-100">{title}</h3>
-        <p className="text-sm text-muted dark:text-gray-400 mt-2">{description}</p>
-        <div className="flex items-center justify-end gap-3 mt-6">
-          <Button variant="outline" onClick={onCancel} disabled={isLoading}>
-            Cancel
-          </Button>
-          <Button variant={variant} onClick={onConfirm} disabled={isLoading}>
-            {isLoading ? "Processing..." : confirmLabel}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="bg-white dark:bg-[#1c1d21] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-white/15"
+          >
+            <h3 className="text-lg font-bold text-charcoal dark:text-gray-100">{title}</h3>
+            <p className="text-sm text-muted dark:text-gray-400 mt-2">{description}</p>
+            <div className="flex items-center justify-end gap-3 mt-6">
+              <Button variant="outline" onClick={onCancel} disabled={isLoading}>
+                Cancel
+              </Button>
+              <Button variant={variant} onClick={onConfirm} disabled={isLoading}>
+                {isLoading ? "Processing..." : confirmLabel}
+              </Button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

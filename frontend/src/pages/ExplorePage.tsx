@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   Crosshair,
@@ -8,19 +9,28 @@ import {
   Map as MapIcon,
   RotateCcw,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
+  X,
 } from "lucide-react";
-import { categoriesApi, metaApi, providersApi } from "../services/endpoints";
-import type { AvailabilityStatus, Provider } from "../types";
+import { aiApi, categoriesApi, metaApi, providersApi } from "../services/endpoints";
+import type { AvailabilityStatus, IssueTriageResponse, Provider } from "../types";
 import { DEFAULT_MP_CENTER } from "../utils/constants";
 import {
   Button,
   Card,
   EmptyState,
   Input,
+  ProviderCardSkeleton,
   Select,
-  Skeleton,
 } from "../components/common/UI";
+import {
+  MATERIAL_EASE,
+  MotionPage,
+  MotionStaggerGrid,
+  MotionStaggerItem,
+} from "../components/common/Motion";
 import { ProviderCard } from "../components/providers/ProviderCard";
 import { ProviderMap, type MapBounds } from "../components/maps/ProviderMap";
 
@@ -58,6 +68,69 @@ export function ExplorePage() {
   const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
   const [boundsProviders, setBoundsProviders] = useState<Provider[] | null>(null);
   const [searchingBounds, setSearchingBounds] = useState(false);
+  const [aiQuery, setAiQuery] = useState("");
+  const [aiParsing, setAiParsing] = useState(false);
+  const [triageResult, setTriageResult] = useState<IssueTriageResponse | null>(null);
+  const [triageLoading, setTriageLoading] = useState(false);
+
+  const handleSmartAiExplore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (aiQuery.trim().length < 3) {
+      toast.error("Please enter a service description.");
+      return;
+    }
+    setAiParsing(true);
+    try {
+      const [parseRes, triageRes] = await Promise.allSettled([
+        aiApi.parseSearch(aiQuery.trim()),
+        aiApi.triageIssue(aiQuery.trim()),
+      ]);
+      if (parseRes.status === "fulfilled") {
+        const parsed = parseRes.value;
+        setCategoryId(parsed.category_id ? String(parsed.category_id) : "");
+        setSelectedState(parsed.state || "");
+        setCity(parsed.city || "");
+        setMaxCharge(
+          parsed.max_charge !== undefined && parsed.max_charge !== null
+            ? String(parsed.max_charge)
+            : ""
+        );
+        setVerifiedOnly(Boolean(parsed.verified_only));
+        setQ(!parsed.category_id && parsed.keywords ? parsed.keywords : "");
+        setBoundsProviders(null);
+        setPage(1);
+        toast.success(
+          `AI applied filters: ${parsed.category_name || "Any Category"}${
+            parsed.city ? ` • ${parsed.city}` : ""
+          }`
+        );
+      } else {
+        toast.error("Could not parse your query.");
+      }
+      if (triageRes.status === "fulfilled") {
+        setTriageResult(triageRes.value);
+      }
+    } finally {
+      setAiParsing(false);
+    }
+  };
+
+  const handleSafetyTriage = async () => {
+    if (aiQuery.trim().length < 3) {
+      toast.error("Describe your issue first (at least 3 characters).");
+      return;
+    }
+    setTriageLoading(true);
+    try {
+      const res = await aiApi.triageIssue(aiQuery.trim());
+      setTriageResult(res);
+      toast.success("Pre-visit safety tips ready.");
+    } catch {
+      toast.error("Could not generate safety tips right now.");
+    } finally {
+      setTriageLoading(false);
+    }
+  };
 
   // Sync URL params when filters change
   useEffect(() => {
@@ -202,7 +275,7 @@ export function ExplorePage() {
       () => {
         setLocating(false);
         toast.error(
-          "Location access denied. Please select a Madhya Pradesh city from the dropdown."
+          "Location access denied. Please select a state and city from the dropdown."
         );
       },
       { timeout: 10000 }
@@ -261,7 +334,7 @@ export function ExplorePage() {
   const activeMapProviders = boundsProviders ?? mapHierarchyProviders ?? [];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <MotionPage className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header + View Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -269,7 +342,7 @@ export function ExplorePage() {
             Explore Local Services
           </h1>
           <p className="text-sm text-muted dark:text-gray-400 mt-1">
-            Search and filter service providers across Madhya Pradesh.
+            Search and filter service providers across India.
           </p>
         </div>
 
@@ -312,6 +385,105 @@ export function ExplorePage() {
           </div>
         </div>
       </div>
+
+      {/* Smart AI Search Bar */}
+      <form
+        onSubmit={handleSmartAiExplore}
+        className="mb-4 bg-white dark:bg-[#1c1d21] rounded-xl p-2.5 border border-primary/40 shadow-sm flex flex-col sm:flex-row gap-2"
+      >
+        <div className="relative flex-1 flex items-center">
+          <Sparkles className="w-4 h-4 text-primary absolute left-3 pointer-events-none" />
+          <Input
+            value={aiQuery}
+            onChange={(e) => setAiQuery(e.target.value)}
+            placeholder='Smart AI Search: e.g. "Verified plumber in Bhopal under ₹250"'
+            className="pl-9 border-0 bg-transparent focus:ring-0"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleSafetyTriage}
+            disabled={triageLoading || aiParsing}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
+            {triageLoading ? "Checking..." : "Safety Tips"}
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={aiParsing}>
+            <Sparkles className="w-3.5 h-3.5" />
+            {aiParsing ? "Parsing..." : "Ask AI"}
+          </Button>
+        </div>
+      </form>
+
+      {/* Pre-Visit Issue Triage & Safety Tips Card */}
+      <AnimatePresence>
+      {triageResult && (
+        <motion.div
+          initial={{ opacity: 0, y: -8, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -8, scale: 0.99 }}
+          transition={{ duration: 0.22, ease: MATERIAL_EASE }}
+          data-testid="safety-triage-card"
+          className="mb-4 rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/30 p-4 space-y-2.5 shadow-sm"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <h2 className="text-sm font-bold text-charcoal dark:text-white">
+                Pre-Visit Safety & Issue Triage
+              </h2>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  triageResult.urgency === "HIGH"
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300"
+                    : triageResult.urgency === "MEDIUM"
+                    ? "bg-amber-200/80 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200"
+                    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
+                }`}
+              >
+                {triageResult.urgency} URGENCY
+              </span>
+              {triageResult.recommended_category_name && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (triageResult.recommended_category_id) {
+                      setCategoryId(String(triageResult.recommended_category_id));
+                      setPage(1);
+                    }
+                  }}
+                  className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/25 text-charcoal dark:text-primary hover:bg-primary/40 transition"
+                >
+                  Recommended: {triageResult.recommended_category_name}
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setTriageResult(null)}
+              aria-label="Dismiss safety tips"
+              className="text-gray-500 hover:text-charcoal dark:text-gray-400 dark:hover:text-white p-0.5"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-200">
+            {triageResult.summary}
+          </p>
+          <ul className="space-y-1 text-xs sm:text-sm text-gray-700 dark:text-gray-200 list-disc list-inside">
+            {triageResult.safety_tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            {triageResult.disclaimer}
+          </p>
+        </motion.div>
+      )}
+      </AnimatePresence>
 
       {/* Filters Card */}
       <Card className="p-4 mb-6">
@@ -504,7 +676,7 @@ export function ExplorePage() {
       {(viewMode === "list" ? isLoading : isLoadingMap) ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-64" />
+            <ProviderCardSkeleton key={i} />
           ))}
         </div>
       ) : viewMode === "list" && isError ? (
@@ -579,11 +751,13 @@ export function ExplorePage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <MotionStaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {providersData.items.map((provider) => (
-              <ProviderCard key={provider.id} provider={provider} />
+              <MotionStaggerItem key={provider.id}>
+                <ProviderCard provider={provider} />
+              </MotionStaggerItem>
             ))}
-          </div>
+          </MotionStaggerGrid>
 
           {/* Pagination */}
           {providersData.pages > 1 && (
@@ -612,6 +786,6 @@ export function ExplorePage() {
           )}
         </>
       )}
-    </div>
+    </MotionPage>
   );
 }
