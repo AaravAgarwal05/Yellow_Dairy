@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_get, cache_set
 from app.db.session import get_db
 from app.models.category import ServiceCategory
 from app.models.provider import ServiceProvider
@@ -13,6 +14,10 @@ router = APIRouter(prefix="/categories", tags=["Categories"])
 
 @router.get("", response_model=List[CategoryResponse])
 def list_categories(db: Session = Depends(get_db)):
+    cached = cache_get("categories:list")
+    if cached is not None:
+        return cached
+
     rows = (
         db.query(
             ServiceCategory,
@@ -29,7 +34,7 @@ def list_categories(db: Session = Depends(get_db)):
         .all()
     )
 
-    return [
+    result = [
         CategoryResponse(
             id=cat.id,
             name=cat.name,
@@ -38,9 +43,11 @@ def list_categories(db: Session = Depends(get_db)):
             icon_name=cat.icon_name,
             is_active=cat.is_active,
             provider_count=int(count or 0),
-        )
+        ).model_dump()
         for cat, count in rows
     ]
+    cache_set("categories:list", result, ttl_seconds=120)
+    return result
 
 
 @router.get("/{category_id}", response_model=CategoryResponse)

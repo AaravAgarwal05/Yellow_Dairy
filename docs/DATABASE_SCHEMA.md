@@ -12,9 +12,27 @@ erDiagram
     USERS ||--o{ REVIEWS : "writes"
     USERS ||--o{ VERIFICATION_REQUESTS : "reviews (admin)"
     USERS ||--o{ AUDIT_LOGS : "triggers"
+    INDIA_STATES ||--o{ INDIA_CITIES : "contains"
     SERVICE_CATEGORIES ||--o{ SERVICE_PROVIDERS : "categorizes"
     SERVICE_PROVIDERS ||--o{ REVIEWS : "receives"
     SERVICE_PROVIDERS ||--o{ VERIFICATION_REQUESTS : "submits"
+
+    INDIA_STATES {
+        int id PK
+        string code UK
+        string name UK
+    }
+
+    INDIA_CITIES {
+        int id PK
+        string name
+        string code
+        int state_id FK
+        string state_code
+        string state_name
+        float latitude
+        float longitude
+    }
 
     USERS {
         int id PK
@@ -165,7 +183,7 @@ Both `GET /api/v1/providers/{id}` and `GET /api/v1/providers/{provider_code}` re
 - **`app/db/init_db.py`**: Runs `Base.metadata.create_all(bind=engine)` and applies safe additive column/index checks (`_ensure_column`) on startup so existing SQLite databases upgrade cleanly without data loss.
 - **`app/db/seed.py`**: Safe to run repeatedly (`python -m app.db.seed`). Seeds:
   - `10` service categories
-  - `55` Madhya Pradesh districts
-  - `36` Indian States/UTs & `94` major cities (in `india_locations_data.py`)
-  - `940` demo service providers (10 categories × 94 cities) with varied verification statuses, availability, and locality coordinates
-  - `2,352` demo reviews (1–5 stars, tags, replies, flagged samples) with recalculated `avg_rating` and Bayesian `weighted_score`
+  - `36` Indian States/UTs (`india_states`) & `94` major cities (`india_cities`)
+  - `55` Madhya Pradesh districts (`mp_districts`)
+  - `2,820` demo service providers (3 per city × 94 cities × 10 categories) with varied verification statuses, availability, and locality coordinates
+  - `15,510` demo reviews (5–6 reviews per provider across 1–5 stars, tags, replies, flagged samples) with recalculated `avg_rating` and Bayesian `weighted_score`

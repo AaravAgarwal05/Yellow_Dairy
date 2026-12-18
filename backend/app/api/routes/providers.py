@@ -4,6 +4,7 @@ from sqlalchemy import case, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_optional_user, require_roles
+from app.core.cache import cache_get, cache_invalidate_prefix, cache_set
 from app.db.session import get_db
 from app.models.category import ServiceCategory
 from app.models.enums import AvailabilityStatus, UserRole, VerificationStatus
@@ -32,6 +33,12 @@ def get_featured_providers(
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
+    mask_phone = current_user is None
+    cache_key = f"providers:featured:{limit}:masked={mask_phone}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     providers = (
         db.query(ServiceProvider)
         .options(joinedload(ServiceProvider.category), joinedload(ServiceProvider.user))
@@ -43,8 +50,9 @@ def get_featured_providers(
         .limit(limit)
         .all()
     )
-    mask_phone = current_user is None
-    return [serialize_provider(p, mask_phone=mask_phone) for p in providers]
+    result = [serialize_provider(p, mask_phone=mask_phone).model_dump() for p in providers]
+    cache_set(cache_key, result, ttl_seconds=90)
+    return result
 
 
 @router.get("/map-hierarchy", response_model=List[ProviderResponse])
@@ -283,6 +291,8 @@ def create_provider_profile(
     db.add(provider)
     db.commit()
     db.refresh(provider)
+    cache_invalidate_prefix("providers:")
+    cache_invalidate_prefix("categories:")
 
     provider = (
         db.query(ServiceProvider)

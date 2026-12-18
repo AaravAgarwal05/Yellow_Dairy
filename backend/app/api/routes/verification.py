@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_roles
+from app.core.cache import cache_invalidate_prefix
 from app.core.security import create_signed_doc_token, verify_signed_doc_token
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
@@ -319,4 +320,5 @@ def review_verification_request(
     )
     db.commit()
     db.refresh(vr)
+    cache_invalidate_prefix("providers:")
     return _serialize_verification(vr, include_signed_urls=True)

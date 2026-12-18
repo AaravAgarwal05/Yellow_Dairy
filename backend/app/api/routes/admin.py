@@ -5,6 +5,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_roles
+from app.core.cache import cache_invalidate_prefix
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
 from app.models.category import ServiceCategory
@@ -186,6 +187,7 @@ def admin_update_provider_status(
     )
     db.commit()
     db.refresh(provider)
+    cache_invalidate_prefix("providers:")
     return serialize_provider(provider)
 
 
@@ -303,6 +305,7 @@ def create_category(
     )
     db.commit()
     db.refresh(cat)
+    cache_invalidate_prefix("categories:")
     return CategoryResponse(
         id=cat.id,
         name=cat.name,
@@ -328,6 +331,7 @@ def update_category(
         setattr(cat, k, v.strip() if isinstance(v, str) else v)
     db.commit()
     db.refresh(cat)
+    cache_invalidate_prefix("categories:")
     return CategoryResponse(
         id=cat.id,
         name=cat.name,

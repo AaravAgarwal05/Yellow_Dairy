@@ -105,26 +105,23 @@ Yellow Diary uses a **modular monolithic architecture** with separate `frontend/
 
 ---
 
-## Backend Setup
+## Option 1: Local Development (Python + Node — 2 Steps)
+
+### Step 1 — Start the Backend (FastAPI + SQLite)
 
 ```bash
 cd backend
 
-# Create virtual environment
+# Create and activate virtual environment
 python3 -m venv venv
-
-# Activate virtual environment (Linux / macOS)
 source venv/bin/activate
-# On Windows PowerShell:
-# venv\Scripts\Activate.ps1
+# Windows PowerShell: venv\Scripts\Activate.ps1
 
-# Install dependencies
+# Install dependencies & configure environment
 pip install -r requirements.txt
-
-# Copy environment file
 cp .env.example .env
 
-# Initialize and seed SQLite database
+# Initialize and seed SQLite database (36 states, 94 cities, 2,820+ providers)
 python -m app.db.seed
 
 # Start FastAPI server
@@ -134,17 +131,13 @@ uvicorn main:app --reload --port 8000
 - Backend API: `http://localhost:8000`
 - Swagger API Docs: `http://localhost:8000/docs`
 
----
-
-## Frontend Setup
+### Step 2 — Start the Frontend (React + Vite)
 
 ```bash
 cd frontend
 
-# Install dependencies
+# Install dependencies & configure environment
 npm install
-
-# Copy environment file
 cp .env.example .env
 
 # Start Vite dev server
@@ -155,7 +148,32 @@ npm run dev
 
 ---
 
-## Share Publicly via Cloudflare Tunnel (Optional)
+## Option 2: Full-Stack Docker (PostgreSQL + Redis + Cloudflare)
+
+A single `docker-compose.yml` launches the **YellowDiary** project with 5 containers (`postgres`, `redis`, `backend`, `frontend`, and `cloudflared`):
+
+```bash
+# Build and start the entire stack
+docker compose up --build -d
+
+# View your live public Cloudflare URL
+docker compose logs cloudflared | grep trycloudflare.com
+```
+
+- **Public URL**: Printed by `cloudflared` (`https://<random>.trycloudflare.com`)
+- **Local Frontend**: `http://localhost:5173` (Nginx proxies `/api/` to `backend:8000`)
+- **Local Backend & Docs**: `http://localhost:8000/docs`
+- **PostgreSQL Migration**: On first start, `backend` automatically runs `python -m app.db.migrate_sqlite_to_postgres` to migrate all data from `backend/yellow_diary.db` into PostgreSQL (or seeds PostgreSQL directly if no SQLite file is present).
+- **Redis Caching**: Caches categories, states, cities, districts, and featured providers with automatic cache invalidation on writes.
+
+To stop all Docker containers:
+```bash
+docker compose down
+```
+
+---
+
+## Share Publicly via Cloudflare Tunnel (Local Dev)
 
 After both the backend (`:8000`) and frontend (`:5173`) are running locally, you can expose them to the internet with free **Cloudflare Quick Tunnels** (no Cloudflare account required):
 

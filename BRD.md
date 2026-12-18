@@ -247,9 +247,26 @@ erDiagram
     USERS ||--o{ REVIEWS : "writes"
     USERS ||--o{ VERIFICATION_REQUESTS : "reviews"
     USERS ||--o{ AUDIT_LOGS : "triggers"
+    INDIA_STATES ||--o{ INDIA_CITIES : "contains"
     SERVICE_CATEGORIES ||--o{ SERVICE_PROVIDERS : "categorizes"
     SERVICE_PROVIDERS ||--o{ REVIEWS : "receives"
     SERVICE_PROVIDERS ||--o{ VERIFICATION_REQUESTS : "submits"
+
+    INDIA_STATES {
+        int id PK
+        string code UK
+        string name UK
+    }
+
+    INDIA_CITIES {
+        int id PK
+        string name
+        string code
+        int state_id FK
+        string state_code
+        float latitude
+        float longitude
+    }
 
     USERS {
         int id PK

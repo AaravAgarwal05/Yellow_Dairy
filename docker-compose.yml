@@ -1,0 +1,83 @@
+name: yellowdiary
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: yellowdiary-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: yellow_diary
+      POSTGRES_USER: yellow_diary
+      POSTGRES_PASSWORD: yellow_diary_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - yellowdiary_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yellow_diary -d yellow_diary"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: yellowdiary-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - yellowdiary_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: yellowdiary-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_NAME: Yellow Diary
+      DATABASE_URL: postgresql+psycopg://yellow_diary:yellow_diary_pass@postgres:5432/yellow_diary
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-yellow-diary-docker-secret-key-change-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: 120
+      CORS_ORIGINS: http://localhost:5173,http://frontend
+    ports:
+      - "8000:8000"
+    volumes:
+      - yellowdiary_kyc:/app/private_kyc
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    container_name: yellowdiary-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: yellowdiary-cloudflared
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    command: tunnel --no-autoupdate --url http://frontend:80
+
+volumes:
+  yellowdiary_pgdata:
+  yellowdiary_redisdata:
+  yellowdiary_kyc:

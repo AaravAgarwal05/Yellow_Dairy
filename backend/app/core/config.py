@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Yellow Diary"
     API_V1_PREFIX: str = "/api/v1"
     DATABASE_URL: str = "sqlite:///./yellow_diary.db"
+    REDIS_URL: str = ""
     SECRET_KEY: str = "yellow-diary-dev-secret-key-change-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120

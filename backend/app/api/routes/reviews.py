@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_roles
+from app.core.cache import cache_invalidate_prefix
 from app.db.session import get_db
 from app.models.enums import UserRole
 from app.models.provider import ServiceProvider
@@ -110,6 +111,7 @@ def create_review(
     recalculate_provider_ratings(db, provider.id)
     db.commit()
     db.refresh(review)
+    cache_invalidate_prefix("providers:")
 
     review = (
         db.query(Review)
